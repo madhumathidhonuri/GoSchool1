@@ -1,0 +1,399 @@
+// ============================================================
+// LOCATION SUBSCRIBER
+// Subscribes to Redis 'tracking' channel
+// Writes GPS points to database in batches, performs alert checks,
+// and emits live updates over Socket.io
+// ============================================================
+
+const { redis, createSubscriber } = require('../config/redis');
+const VehicleModel = require('../models/vehicleModel');
+const GpsModel = require('../models/gpsModel');
+const GeofenceModel = require('../models/geofenceModel');
+const RouteModel = require('../models/routeModel');
+const db = require('../config/db');
+const env = require('../config/env');
+
+let subscriber = null;
+
+// ============================================================
+// BATCHED GPS WRITER
+// Accumulates GPS points and flushes to Postgres in bulk using
+// unnest() — dramatically reduces write throughput pressure at scale.
+// ============================================================
+
+const FLUSH_INTERVAL_MS = env.WRITER_BATCH_MS;   // default 500ms
+const FLUSH_BATCH_SIZE  = env.WRITER_BATCH_SIZE;  // default 100 rows
+
+/** @type {Array<object>} In-memory accumulator for pending GPS rows */
+let gpsBatch = [];
+/** @type {NodeJS.Timeout|null} Pending flush timer handle */
+let gpsBatchTimer = null;
+
+/**
+ * Flush all pending GPS points to Postgres in a single batch INSERT.
+ * Uses Postgres unnest() to avoid per-row round-trips.
+ * Thread-safe: drains the array atomically before querying.
+ */
+async function flushGpsBatch() {
+  if (gpsBatch.length === 0) return;
+
+  // Drain atomically — any points arriving during the async query go into the next batch
+  const batch = gpsBatch.splice(0, gpsBatch.length);
+
+  try {
+    // Extract each column into its own array for unnest()
+    const vehicleIds  = batch.map(p => p.vehicleId);
+    const lats        = batch.map(p => p.lat);
+    const lngs        = batch.map(p => p.lng);
+    const speeds      = batch.map(p => p.speed      ?? null);
+    const directions  = batch.map(p => p.direction  ?? null);
+    const odometers   = batch.map(p => p.odometer   ?? null);
+    const fuels       = batch.map(p => p.fuel        ?? null);
+    const ignitions   = batch.map(p => p.ignition   ?? null);
+    const satellites  = batch.map(p => p.satellites ?? null);
+    const gsmSignals  = batch.map(p => p.gsmSignal  ?? null);
+    const batteries   = batch.map(p => p.battery    ?? null);
+    const voltages    = batch.map(p => p.voltage     ?? null);
+    const isLives     = batch.map(p => p.isLive     ?? true);
+    const deviceTimes = batch.map(p => p.deviceTime);
+
+    await db.query(`
+      INSERT INTO gps_points
+        (vehicle_id, lat, lng, speed, direction, odometer, fuel, ignition,
+         satellites, gsm_signal, battery, voltage, is_live, device_time)
+      SELECT
+        unnest($1::uuid[]),
+        unnest($2::numeric[]),
+        unnest($3::numeric[]),
+        unnest($4::smallint[]),
+        unnest($5::smallint[]),
+        unnest($6::integer[]),
+        unnest($7::numeric[]),
+        unnest($8::boolean[]),
+        unnest($9::smallint[]),
+        unnest($10::smallint[]),
+        unnest($11::smallint[]),
+        unnest($12::numeric[]),
+        unnest($13::boolean[]),
+        unnest($14::timestamp[])
+      ON CONFLICT (vehicle_id, device_time) DO NOTHING
+    `, [vehicleIds, lats, lngs, speeds, directions, odometers, fuels,
+        ignitions, satellites, gsmSignals, batteries, voltages, isLives, deviceTimes]);
+
+    if (batch.length >= 10) {
+      // Only log large batches to avoid noise at low traffic
+      console.log(`[BATCH] Flushed ${batch.length} GPS points to Postgres`);
+    }
+  } catch (err) {
+    console.error(`[BATCH] GPS batch flush error (${batch.length} rows dropped):`, err.message);
+  }
+}
+
+/**
+ * Queue a GPS point for the next batch flush.
+ * Triggers an immediate flush if the batch is full.
+ */
+async function queueGpsPoint(point) {
+  gpsBatch.push(point);
+
+  if (gpsBatch.length >= FLUSH_BATCH_SIZE) {
+    // Batch is full — flush immediately, cancel the timer
+    if (gpsBatchTimer) {
+      clearTimeout(gpsBatchTimer);
+      gpsBatchTimer = null;
+    }
+    await flushGpsBatch();
+  } else if (!gpsBatchTimer) {
+    // Schedule a timed flush so low-traffic points don't get stranded
+    gpsBatchTimer = setTimeout(async () => {
+      gpsBatchTimer = null;
+      await flushGpsBatch();
+    }, FLUSH_INTERVAL_MS);
+  }
+}
+
+// ============================================================
+// GEO HELPERS
+// ============================================================
+
+/** Haversine formula — returns distance in metres */
+function getHaversineDistance(lat1, lon1, lat2, lon2) {
+  const R = 6371e3;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+/** Ray-casting point-in-polygon */
+function isPointInPolygon(lat, lng, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].lat, yi = polygon[i].lng;
+    const xj = polygon[j].lat, yj = polygon[j].lng;
+    const intersect = ((yi > lng) !== (yj > lng))
+        && (lat < (xj - xi) * (lng - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function getDistanceToSegment(p, a, b) {
+  const dAB = getHaversineDistance(a.lat, a.lng, b.lat, b.lng);
+  if (dAB === 0) return getHaversineDistance(p.lat, p.lng, a.lat, a.lng);
+  const l2 = (b.lat - a.lat)**2 + (b.lng - a.lng)**2;
+  let t = ((p.lat - a.lat) * (b.lat - a.lat) + (p.lng - a.lng) * (b.lng - a.lng)) / l2;
+  t = Math.max(0, Math.min(1, t));
+  const projectionLat = a.lat + t * (b.lat - a.lat);
+  const projectionLng = a.lng + t * (b.lng - a.lng);
+  return getHaversineDistance(p.lat, p.lng, projectionLat, projectionLng);
+}
+
+function getMinDistanceToRoute(lat, lng, routeCoords) {
+  let minDistance = Infinity;
+  for (let i = 0; i < routeCoords.length - 1; i++) {
+    const dist = getDistanceToSegment({lat, lng}, routeCoords[i], routeCoords[i+1]);
+    if (dist < minDistance) minDistance = dist;
+  }
+  return minDistance;
+}
+
+// ============================================================
+// SUBSCRIBER
+// ============================================================
+
+/**
+ * Start listening to Redis tracking updates
+ * @param {object} io - Socket.io server instance
+ */
+async function start(io) {
+  subscriber = createSubscriber();
+
+  subscriber.on('connect', () => {
+    console.log(`[SUBSCRIBER] Location subscriber connected to Redis (batch flush every ${FLUSH_INTERVAL_MS}ms or ${FLUSH_BATCH_SIZE} rows)`);
+  });
+
+  // Subscribe to 'tracking' and 'raw_logs'
+  await subscriber.subscribe('tracking');
+  await subscriber.subscribe('raw_logs');
+
+  subscriber.on('message', async (channel, message) => {
+    // ── raw_logs channel: persist raw packet to DB ──────────────────────────
+    if (channel === 'raw_logs') {
+      try {
+        const data = JSON.parse(message);
+        await GpsModel.saveRawPacketWithMetadata({
+          imei: data.imei,
+          raw: message,
+          packetType: data.packetType,
+          deviceTime: data.deviceTime,
+          odometer: data.odometer,
+          rawHex: data.rawHex,
+          parsedJson: data.parsedJson
+        });
+      } catch (err) {
+        console.error('[SUBSCRIBER] Error processing raw log:', err.message);
+      }
+      return;
+    }
+
+    if (channel !== 'tracking') return;
+
+    // ── tracking channel: main location processing path ─────────────────────
+    try {
+      const data = JSON.parse(message);
+      const { imei, lat, lng, speed, fuel, ignition, voltage, direction,
+              odometer, satellites, gsmSignal, battery, deviceTime, isLive } = data;
+
+      // 1. Resolve IMEI → Vehicle ID + Org ID
+      const vehicle = await VehicleModel.findByImei(imei);
+      if (!vehicle) {
+        // Unknown IMEI — log raw packet and bail
+        await GpsModel.saveRawPacket(imei, message, false, 'Unregistered IMEI');
+        return;
+      }
+
+      const vehicleId = vehicle.id;
+      const orgId = vehicle.org_id;
+
+      // 1b. Compute final Engine ON state based on admin-configured preference
+      const engineOnPref = vehicle.metadata?.engineOn || 'Ignition';
+      const batteryThresh = parseFloat(vehicle.metadata?.batteryVoltage) || 13.2;
+      let finalIgnition = ignition;
+
+      if (engineOnPref === 'Voltage+Ignition') {
+        finalIgnition = ignition === true && voltage >= batteryThresh;
+      } else if (engineOnPref === 'Voltage') {
+        finalIgnition = voltage >= batteryThresh;
+      } else if (engineOnPref === 'Digital Input 1') {
+        finalIgnition = data.din1 === true;
+      } else {
+        finalIgnition = ignition === true;
+      }
+
+      // 2. Fetch previous state from Redis BEFORE processing new packet (for transition alerts)
+      const prevStateRaw = await redis.get(`vehicle:state:${imei}`);
+      let prevState = null;
+      if (prevStateRaw) {
+        try { prevState = JSON.parse(prevStateRaw); } catch(e) {}
+      }
+
+      // 3. Cache updated state in Redis (fast — always per-packet)
+      const updatedPayload = { ...data, ignition: finalIgnition };
+      await redis.set(
+        `vehicle:state:${imei}`,
+        JSON.stringify(updatedPayload),
+        'EX', 300
+      );
+
+      // 4. Queue GPS point for batched DB write (skipped for heartbeats)
+      if (!data.isHeartbeat) {
+        await queueGpsPoint({
+          vehicleId, lat, lng, speed, direction, odometer, fuel,
+          ignition: finalIgnition, satellites, gsmSignal, battery,
+          voltage, isLive, deviceTime
+        });
+      }
+
+      // 5. Update denormalized latest-state table (per-packet, needed for dashboard accuracy)
+      await GpsModel.updateLatestState({
+        vehicleId, lat, lng, speed, direction, fuel, ignition: finalIgnition, voltage,
+        odometer, satellites, gsmSignal
+      });
+
+      // 6. Perform alert checks (only for live, non-heartbeat packets)
+      if (isLive && !data.isHeartbeat) {
+        const alertsToTrigger = [];
+
+        // Check A: Ignition ON transition
+        if (finalIgnition === true && (!prevState || prevState.ignition === false)) {
+          alertsToTrigger.push({ type: 'ignition_on', text: 'Ignition ON Alert: Vehicle started.' });
+        }
+
+        // Check B: Trip started (stopped/parked → moving)
+        if (finalIgnition === true && speed > 0 && (!prevState || prevState.speed === 0 || prevState.ignition === false)) {
+          alertsToTrigger.push({ type: 'trip_started', text: 'Trip Started Alert: Vehicle has begun moving.' });
+        }
+
+        // Check C: Ignition OFF transition
+        if (finalIgnition === false && prevState && prevState.ignition === true) {
+          alertsToTrigger.push({ type: 'stoppage', text: 'Vehicle Stoppage Alert: Vehicle has stopped and ignition turned OFF.' });
+        }
+
+        // Check D: Excessive idle (ignition ON, speed 0 for > 30s)
+        if (finalIgnition === true && speed === 0) {
+          const idleKey = `vehicle:idle_start:${vehicleId}`;
+          const alertFiredKey = `vehicle:idle_alert_fired:${vehicleId}`;
+
+          let idleStart = await redis.get(idleKey);
+          if (!idleStart) {
+            await redis.set(idleKey, Date.now());
+          } else {
+            const idleDurationMs = Date.now() - parseInt(idleStart);
+            if (idleDurationMs > 30000) {
+              const alreadyFired = await redis.get(alertFiredKey);
+              if (!alreadyFired) {
+                alertsToTrigger.push({
+                  type: 'excessive_idle',
+                  text: `Excessive Idle Alert: Vehicle is idling for more than 30 seconds.`
+                });
+                await redis.set(alertFiredKey, '1', 'EX', 300); // Lock for 5 mins
+              }
+            }
+          }
+        } else {
+          await redis.del(`vehicle:idle_start:${vehicleId}`);
+          await redis.del(`vehicle:idle_alert_fired:${vehicleId}`);
+        }
+
+        // Check E: Geofence checks
+        try {
+          const geofences = await GeofenceModel.findGeofencesForVehicle(vehicleId);
+          for (const geofence of geofences) {
+            let isInsideNow = false;
+
+            if (geofence.type === 'circle') {
+              const dist = getHaversineDistance(lat, lng, parseFloat(geofence.center_lat), parseFloat(geofence.center_lng));
+              isInsideNow = dist <= parseFloat(geofence.radius);
+            } else if (geofence.type === 'polygon' && Array.isArray(geofence.coordinates)) {
+              isInsideNow = isPointInPolygon(lat, lng, geofence.coordinates);
+            }
+
+            const geoStateKey = `vehicle:geofence:${geofence.id}:${vehicleId}`;
+            const wasInsideRaw = await redis.get(geoStateKey);
+            const wasInside = wasInsideRaw === 'inside';
+
+            if (isInsideNow && !wasInside) {
+              alertsToTrigger.push({ type: 'geofence', text: `Geofence In Alert: Entered geofence "${geofence.name}".` });
+              await redis.set(geoStateKey, 'inside');
+            } else if (!isInsideNow && wasInside) {
+              alertsToTrigger.push({ type: 'geofence', text: `Geofence Out Alert: Exited geofence "${geofence.name}".` });
+              await redis.set(geoStateKey, 'outside');
+            }
+          }
+        } catch (geoErr) {
+          console.error('[SUBSCRIBER] Geofence calculation error:', geoErr.message);
+        }
+
+        // Publish all triggered alerts to Redis
+        for (const triggered of alertsToTrigger) {
+          const alertPayload = {
+            imei,
+            alertType: triggered.type,
+            alertText: triggered.text,
+            lat, lng,
+            deviceTime: deviceTime || new Date().toISOString()
+          };
+          await redis.publish('alerts', JSON.stringify(alertPayload));
+        }
+      }
+
+      // 7. Emit real-time events over Socket.io (only for live packets)
+      if (isLive) {
+        let displayedOdometer = odometer;
+        const baseline = parseFloat(vehicle.metadata?.odometerReading) || 0;
+        const snapshot = parseFloat(vehicle.metadata?.odometerSnapshot) || 0;
+        if (baseline > 0) {
+          displayedOdometer = baseline + Math.max(0, (odometer || 0) - snapshot);
+        }
+
+        const payload = {
+          vehicleId, imei, name: vehicle.name, plate: vehicle.plate,
+          lat, lng, speed, direction, fuel, ignition, voltage, 
+          odometer: displayedOdometer,
+          satellites, gsmSignal, battery, deviceTime, isOnline: true
+        };
+        io.to(`vehicle:${vehicleId}`).emit('location:update', payload);
+        io.to(`org:${orgId}`).emit('fleet:update', payload);
+      }
+
+    } catch (err) {
+      console.error('[SUBSCRIBER] Error processing location packet:', err.message);
+    }
+  });
+}
+
+/**
+ * Stop subscriber — flush any pending batch before closing
+ */
+async function stop() {
+  // Cancel pending timer and flush remaining points first
+  if (gpsBatchTimer) {
+    clearTimeout(gpsBatchTimer);
+    gpsBatchTimer = null;
+  }
+  if (gpsBatch.length > 0) {
+    console.log(`[SUBSCRIBER] Flushing ${gpsBatch.length} pending GPS points before shutdown...`);
+    await flushGpsBatch();
+  }
+
+  if (subscriber) {
+    await subscriber.quit();
+    subscriber = null;
+  }
+}
+
+module.exports = { start, stop };

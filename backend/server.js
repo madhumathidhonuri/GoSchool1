@@ -1,0 +1,246 @@
+// ============================================================
+// BACKEND API SERVER - FuelTracks
+// Express.js REST API + Socket.io Real-time server
+// Port 3001
+// ============================================================
+
+const express = require('express');
+const http = require('http');
+const socketIo = require('socket.io');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
+
+const env = require('./config/env');
+const db = require('./config/db');
+const redisConfig = require('./config/redis');
+
+// Import routes
+const authRoutes = require('./routes/authRoutes');
+const vehicleRoutes = require('./routes/vehicleRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const auditRoutes = require('./routes/auditRoutes');
+const reportRoutes = require('./modules/reports/routes/reportRoutes');
+const profileRoutes = require('./modules/profile/routes/profileRoutes');
+const billingRoutes = require('./routes/billingRoutes');
+const path = require('path');
+
+// Import middleware
+const { errorHandler, notFoundHandler } = require('./middleware/error');
+
+// Import subscribers & socket manager
+const locationSubscriber = require('./subscribers/locationSubscriber');
+const alertSubscriber = require('./subscribers/alertSubscriber');
+const trackingSocket = require('./sockets/trackingSocket');
+
+const app = express();
+app.set('trust proxy', 1);
+const server = http.createServer(app);
+
+// ============================================================
+// RATE LIMITERS
+// ============================================================
+
+// General API limiter — 200 requests per 15 minutes per IP
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Too many requests from this IP, please try again after 15 minutes.',
+    code: 'RATE_LIMIT_EXCEEDED',
+  },
+});
+
+// Strict limiter for auth endpoints — 20 attempts per 15 minutes
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Too many login attempts, please try again after 15 minutes.',
+    code: 'AUTH_RATE_LIMIT_EXCEEDED',
+  },
+});
+
+// ============================================================
+// CORS CONFIGURATION
+// ============================================================
+
+// Build the CORS origin handler based on CORS_ORIGIN env var
+const corsOriginHandler = (() => {
+  const origin = env.CORS_ORIGIN;
+  if (origin === '*') {
+    // Wildcard — accept all (log a warning so operators know)
+    console.warn('[SERVER] CORS_ORIGIN=* — all origins accepted. Set to your domain in production.');
+    return true; // express/cors accepts `true` as "mirror request origin"
+  }
+  // Support comma-separated list of allowed origins
+  const allowed = origin.split(',').map(o => o.trim()).filter(Boolean);
+  return (requestOrigin, callback) => {
+    if (!requestOrigin || allowed.includes(requestOrigin)) {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS: origin ${requestOrigin} not allowed`));
+    }
+  };
+})();
+
+// Attach Socket.io
+const io = socketIo(server, {
+  cors: {
+    origin: corsOriginHandler,
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    credentials: true,
+  },
+});
+
+// ============================================================
+// MIDDLEWARE STACK
+// ============================================================
+
+app.use(helmet()); // Secure HTTP headers
+
+app.use(cors({
+  origin: corsOriginHandler,
+  credentials: true,
+}));
+
+app.use(express.json({ limit: '1mb' })); // JSON parser with body size limit
+app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev')); // HTTP Logging
+
+// Apply rate limiters
+app.use('/api', apiLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
+
+// ============================================================
+// ROUTES
+// ============================================================
+
+app.use('/api/auth', authRoutes);
+app.use('/api/vehicles', vehicleRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/audit', auditRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/profile', profileRoutes);
+app.use('/api/billing', billingRoutes);
+
+// Mount Static File Serving for Uploads
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// Health Check
+app.get('/health', async (req, res) => {
+  try {
+    // Check DB status
+    await db.query('SELECT 1');
+    // Check Redis status
+    await redisConfig.redis.ping();
+
+    res.status(200).json({
+      success: true,
+      status: 'OK',
+      services: {
+        database: 'connected',
+        redis: 'connected',
+      },
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      status: 'DEGRADED',
+      error: err.message,
+    });
+  }
+});
+
+// 404 Route handler
+app.use(notFoundHandler);
+
+// Global Error Handler
+app.use(errorHandler);
+
+// Initialize Subscribers and Sockets
+async function bootstrap() {
+  try {
+    // 1. Initialize Socket.io room handlers
+    trackingSocket.init(io);
+    console.log('[BOOT] Socket.io event handlers configured');
+
+    // 2. Start Redis subscribers for background processing
+    await locationSubscriber.start(io);
+    await alertSubscriber.start(io);
+    console.log('[BOOT] Redis subscribers started');
+
+    // 3. Start Express server
+    server.listen(env.API_PORT, '0.0.0.0', () => {
+      console.log('============================================================');
+      console.log(`  FUELTRACKS BACKEND API`);
+      console.log(`  Listening on port ${env.API_PORT}`);
+      console.log(`  Environment: ${env.NODE_ENV}`);
+      console.log(`  PostgreSQL: ${env.DB_HOST}:${env.DB_PORT}`);
+      console.log(`  Redis Cache: ${env.REDIS_HOST}:${env.REDIS_PORT}`);
+      console.log(`  Rate limiting: enabled`);
+      console.log('============================================================');
+    });
+
+    // 4. Start Background Offline Checker
+    setInterval(async () => {
+      try {
+        const result = await db.query(`
+          UPDATE vehicle_latest_state 
+          SET is_online = FALSE 
+          WHERE is_online = TRUE AND last_seen < NOW() - INTERVAL '24 hours'
+          RETURNING vehicle_id;
+        `);
+        if (result.rowCount > 0) {
+          console.log(`[CRON] Marked ${result.rowCount} vehicles as OFFLINE due to inactivity.`);
+          // Notify connected clients that these vehicles went offline
+          result.rows.forEach(row => {
+            io.emit('fleet:update', {
+              vehicleId: row.vehicle_id,
+              is_online: false
+            });
+          });
+        }
+      } catch (err) {
+        console.error('[CRON] Offline checker error:', err.message);
+      }
+    }, 60000); // Run every 60 seconds
+
+  } catch (err) {
+    console.error('[BOOT] Bootstrap failed:', err);
+    process.exit(1);
+  }
+}
+
+bootstrap();
+
+// Graceful Shutdown
+async function shutdown() {
+  console.log('\n[SERVER] Shutting down gracefully...');
+  server.close(async () => {
+    try {
+      await locationSubscriber.stop();
+      await alertSubscriber.stop();
+      await redisConfig.redis.quit();
+      await db.pool.end();
+      console.log('[SERVER] Connections closed. Exit complete.');
+      process.exit(0);
+    } catch (err) {
+      console.error('[SERVER] Error during shutdown:', err);
+      process.exit(1);
+    }
+  });
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+module.exports = { app, server, io };
