@@ -245,8 +245,10 @@ const AddUserModal = ({ isOpen, onClose, onSave, editingUser = null, orgs = [] }
                 required value={role} onChange={(e) => setRole(e.target.value)}
                 className="w-full px-4 py-2.5 text-[14px] bg-white border border-slate-300 focus:border-[#f97316] focus:ring-1 focus:ring-[#f97316] outline-none rounded-lg text-slate-800 transition-all shadow-sm"
               >
-                <option value="customer">Customer</option>
+                <option value="principal">School Principal</option>
+                <option value="school_admin">School Admin</option>
                 <option value="dealer">Dealer</option>
+                <option value="superadmin">Super Admin</option>
               </select>
             </div>
             <div>

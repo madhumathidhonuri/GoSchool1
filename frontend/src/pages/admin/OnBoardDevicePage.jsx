@@ -280,7 +280,7 @@ const OnBoardDevicePage = () => {
                   checked={userType === 'existing'} 
                   onChange={() => setUserType('existing')}
                 />
-                Existing User
+                Existing School
               </label>
             </div>
 
@@ -325,38 +325,27 @@ const OnBoardDevicePage = () => {
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6 mb-12">
                 <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '8px' }}>Select User</label>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '8px' }}>Select Principal (User)</label>
                   <select 
                     style={inputStyle}
                     value={existingUserSelection.userId}
                     onChange={e => setExistingUserSelection({...existingUserSelection, userId: e.target.value})}
                   >
-                    <option value="">-- Choose User --</option>
+                    <option value="">-- Choose Principal --</option>
                     {users.map(u => <option key={u.id} value={u.id}>{u.name || u.email}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '8px' }}>Select Group</label>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '8px' }}>Select School Name (Group)</label>
                   <select 
                     style={inputStyle}
                     value={existingUserSelection.groupId}
                     onChange={e => setExistingUserSelection({...existingUserSelection, groupId: e.target.value})}
                   >
-                    <option value="">-- Choose Group --</option>
+                    <option value="">-- Choose School Name --</option>
                     {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '8px' }}>Select Organization</label>
-                  <select 
-                    style={inputStyle}
-                    value={existingUserSelection.orgId}
-                    onChange={e => setExistingUserSelection({...existingUserSelection, orgId: e.target.value})}
-                  >
-                    <option value="">-- Choose Organization --</option>
-                    {orgs.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
                   </select>
                 </div>
               </div>

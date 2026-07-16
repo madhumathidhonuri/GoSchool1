@@ -64,14 +64,7 @@ router.get('/billing/expired', authorize('superadmin', 'dealer'), AdminControlle
 router.get('/device-quota', authorize('superadmin', 'dealer'), AdminController.getDeviceQuota);
 router.patch('/orgs/:id/device-limits', authorize('superadmin'), AdminController.setDeviceLimits);
 
-// ============================================================
-// RENEWALS CONFIG
-// ============================================================
-router.get('/renewal-plans', authorize('superadmin', 'dealer'), AdminController.getRenewalPlans);
-router.post('/renewal-plans', authorize('superadmin', 'dealer'), AdminController.createRenewalPlan);
-router.put('/renewal-plans/:id', authorize('superadmin', 'dealer'), AdminController.updateRenewalPlan);
-router.delete('/renewal-plans/:id', authorize('superadmin', 'dealer'), AdminController.deleteRenewalPlan);
-router.get('/renewal-transactions', authorize('superadmin', 'dealer'), AdminController.getRenewalTransactions);
+
 
 // ============================================================
 // GEOFENCES

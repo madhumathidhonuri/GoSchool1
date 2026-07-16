@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import CustomDatePicker from '../../components/ui/CustomDatePicker';
 import { formatLocalDate, formatLocalTime } from '../../utils/dateUtils';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import {
   ClipboardList, Search, Filter, RefreshCw, Eye, X,
   Building2, Users, Cpu, Truck, Shield, Key, LogIn, Settings,
   ChevronLeft, ChevronRight, Calendar, Download, Archive
 } from 'lucide-react';
-import { getAuditLogs, getAuditStats } from '../../api/adminApi';
+import { getAuditLogs, getAuditStats, getArchivedLogs, archiveLogs } from '../../api/adminApi';
 
 // ─── Colour palette per audit type ──────────────────────────────────────────
 const TYPE_CONFIG = {
@@ -245,8 +245,8 @@ const DetailDrawer = ({ log, onClose }) => {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 const AuditLogsAdminPage = () => {
-  const [searchParams] = useSearchParams();
-  const isArchived = searchParams.get('archived') === 'true';
+  const location = useLocation();
+  const isArchived = location.pathname.includes('/archived');
 
   const [logs, setLogs] = useState([]);
   const [stats, setStats] = useState(null);
@@ -307,7 +307,9 @@ const AuditLogsAdminPage = () => {
         params.endDate = ed.toISOString();
       }
 
-      const res = await getAuditLogs(params);
+      const res = isArchived 
+        ? await getArchivedLogs(params)
+        : await getAuditLogs(params);
       if (res.success) {
         setLogs(res.data);
         setPagination(res.pagination);
@@ -342,6 +344,17 @@ const AuditLogsAdminPage = () => {
     setStartDate('');
     setEndDate('');
   }, [isArchived]);
+
+  const handleArchive = async () => {
+    if (!window.confirm('Are you sure you want to archive all logs older than today?')) return;
+    try {
+      const res = await archiveLogs();
+      alert(res.message);
+      fetchLogs();
+    } catch (err) {
+      alert('Failed to archive logs.');
+    }
+  };
 
   const exportCSV = () => {
     if (!logs.length) return;
@@ -392,6 +405,11 @@ const AuditLogsAdminPage = () => {
           </p>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
+          {!isArchived && (
+            <button onClick={() => window.location.href = '/audit-logs/archived'} style={{ ...inputStyle, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: '#f97316', borderColor: '#f97316', background: '#FFF7ED' }}>
+              <Archive size={14} /> Old Archived Logs
+            </button>
+          )}
           <button onClick={fetchLogs} style={{ ...inputStyle, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
             <RefreshCw size={14} /> Refresh
           </button>
@@ -486,7 +504,7 @@ const AuditLogsAdminPage = () => {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                  {['Date & Time', 'Type', 'Action', 'Entity', 'Performed By', 'Old Data', 'New Data', ''].map(h => (
+                  {['Date & Time', 'Type', 'Action', 'Entity', 'Performed By', 'System IP', 'Old Data', 'New Data', ''].map(h => (
                     <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
                       {h}
                     </th>
@@ -518,6 +536,9 @@ const AuditLogsAdminPage = () => {
                     <td style={{ padding: '14px 16px' }}>
                       <div style={{ fontSize: '13px', fontWeight: 600, color: '#111827' }}>{log.performed_by_name || '—'}</div>
                       <div style={{ fontSize: '11px', color: '#94A3B8' }}>{log.performed_by_email || log.performed_by_role || ''}</div>
+                    </td>
+                    <td style={{ padding: '14px 16px' }}>
+                      <div style={{ fontSize: '13px', color: '#6B7280', fontFamily: 'monospace' }}>{log.ip_address || '—'}</div>
                     </td>
                     <td style={{ padding: '14px 16px', fontSize: '12px', color: '#6B7280', maxWidth: '150px', whiteSpace: 'normal', wordBreak: 'break-word' }}>
                       {(() => {

@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
@@ -8,12 +7,38 @@ import DashboardLayout from './components/layout/DashboardLayout';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+
+// New School Bus Management Pages
 import DashboardPage from './pages/user/DashboardPage';
-import VehicleDetailPage from './pages/user/VehicleDetailPage';
-import HistoryPage from './pages/user/HistoryPage';
-import ReportPage from './pages/user/ReportPage';
-import SensorLogsPage from './pages/user/SensorLogsPage';
+import SchoolDashboardPage from './pages/user/SchoolDashboardPage';
 import TrackingPage from './pages/user/TrackingPage';
+import SchoolsPage from './pages/schools/SchoolsPage';
+import AddSchoolPage from './pages/schools/AddSchoolPage';
+import SchoolAdminsPage from './pages/schools/SchoolAdminsPage';
+import UsersPage from './pages/users/UsersPage';
+import BusesPage from './pages/buses/BusesPage';
+import EditBusPage from './pages/buses/EditBusPage';
+import DriversPage from './pages/drivers/DriversPage';
+import AddDriverPage from './pages/drivers/AddDriverPage';
+import EditDriverPage from './pages/drivers/EditDriverPage';
+import AttendantsPage from './pages/attendants/AttendantsPage';
+import AddAttendantPage from './pages/attendants/AddAttendantPage';
+import EditAttendantPage from './pages/attendants/EditAttendantPage';
+import StudentsPage from './pages/students/StudentsPage';
+import AddStudentPage from './pages/students/AddStudentPage';
+import StudentDetailsPage from './pages/students/StudentDetailsPage';
+import ParentsPage from './pages/parents/ParentsPage';
+import AddParentPage from './pages/parents/AddParentPage';
+import RoutesPage from './pages/routes/RoutesPage';
+import AddRoutePage from './pages/routes/AddRoutePage';
+import LiveRouteMonitoring from './pages/routes/LiveRouteMonitoring';
+import StopsPage from './pages/stops/StopsPage';
+import AddStopPage from './pages/stops/AddStopPage';
+import NotificationsPage from './pages/notifications/NotificationsPage';
+import ReportsPage from './pages/reports/ReportsPage';
+import SettingsPage from './pages/settings/SettingsPage';
+import AuditLogsAdminPage from './pages/admin/AuditLogsAdminPage';
+// Original Admin Pages (Restored)
 import VehiclesAdminPage from './pages/admin/VehiclesAdminPage';
 import OrgsAdminPage from './pages/admin/OrgsAdminPage';
 import UsersAdminPage from './pages/admin/UsersAdminPage';
@@ -21,28 +46,24 @@ import GroupsAdminPage from './pages/admin/GroupsAdminPage';
 import DevicesAdminPage from './pages/admin/DevicesAdminPage';
 import EditVehiclePage from './pages/admin/EditVehiclePage';
 import MigrationPage from './pages/admin/MigrationPage';
-import DeviceOnboardingPage from './pages/admin/DeviceOnboardingPage';
 import OnBoardDevicePage from './pages/admin/OnBoardDevicePage';
 import FuelAdminPage from './pages/admin/FuelAdminPage';
 import AlertsAdminPage from './pages/admin/AlertsAdminPage';
 import GeofencesAdminPage from './pages/admin/GeofencesAdminPage';
-import ReportsAdminPage from './pages/admin/ReportsAdminPage';
-import TripReportPage from './pages/reports/TripReportPage';
-import DailyDistanceReportPage from './pages/reports/DailyDistanceReportPage';
-import RouteHistoryReportPage from './pages/reports/RouteHistoryReportPage';
-import OverspeedingReportPage from './pages/reports/OverspeedingReportPage';
-import StoppageReportPage from './pages/reports/StoppageReportPage';
-import ConsolidatedReportPage from './pages/reports/ConsolidatedReportPage';
-import IndividualReportPage from './pages/reports/IndividualReportPage';
-import OrganizationProfilePage from './modules/profile/OrganizationProfilePage';
-import AuditLogsAdminPage from './pages/admin/AuditLogsAdminPage';
-import SettingsAdminPage from './pages/admin/SettingsAdminPage';
 import BillingAdminPage from './pages/admin/BillingAdminPage';
-import AdminRenewalsPage from './pages/admin/AdminRenewalsPage';
-import CustomerRenewalsPage from './pages/user/CustomerRenewalsPage';
+import OrganizationProfilePage from './modules/profile/OrganizationProfilePage';
+import { useAuth } from './hooks/useAuth';
+
+// Role-aware dashboard — school_admin/principal → SchoolDashboard, others → SuperAdmin Dashboard
+const RoleDashboard = ({ setAppVehicles }) => {
+  const { user } = useAuth();
+  const isSchoolAdmin = user?.role === 'school_admin' || user?.role === 'principal';
+  return isSchoolAdmin
+    ? <SchoolDashboardPage />
+    : <DashboardPage setAppVehicles={setAppVehicles} />;
+};
 
 function App() {
-  // Share vehicles state list globally to update the Topbar statistics dynamically
   const [vehicles, setVehicles] = useState([]);
 
   return (
@@ -55,21 +76,44 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-            {/* Guarded dashboard route layout shell */}
+            {/* Layout shell */}
             <Route path="/" element={<DashboardLayout vehicles={vehicles} />}>
               <Route index element={<Navigate to="/dashboard" replace />} />
-              <Route path="dashboard" element={<DashboardPage setAppVehicles={setVehicles} />} />
+              <Route path="dashboard" element={<RoleDashboard setAppVehicles={setVehicles} />} />
               <Route path="tracking" element={<TrackingPage setAppVehicles={setVehicles} />} />
-
-              {/* Individual Vehicle details */}
-              <Route path="vehicles/:id" element={<VehicleDetailPage />} />
-              <Route path="vehicles/:id/history" element={<HistoryPage />} />
-              <Route path="vehicles/:id/report" element={<ReportPage />} />
-              <Route path="vehicles/:id/messages" element={<SensorLogsPage />} />
-
-              {/* Admin Protected Routes (Strictly Superadmin/Dealer) */}
+              
+              {/* New School Bus Management Modules */}
+              <Route path="schools" element={<SchoolsPage />} />
+              <Route path="schools/add" element={<AddSchoolPage />} />
+              <Route path="school-admins" element={<SchoolAdminsPage />} />
+              <Route path="users" element={<UsersPage />} />
+              <Route path="buses" element={<BusesPage />} />
+              <Route path="buses/edit/:id" element={<EditBusPage />} />
+              <Route path="drivers" element={<DriversPage />} />
+              <Route path="drivers/add" element={<AddDriverPage />} />
+              <Route path="drivers/edit/:id" element={<EditDriverPage />} />
+              <Route path="attendants" element={<AttendantsPage />} />
+              <Route path="attendants/add" element={<AddAttendantPage />} />
+              <Route path="attendants/edit/:id" element={<EditAttendantPage />} />
+              <Route path="students" element={<StudentsPage />} />
+              <Route path="students/add" element={<AddStudentPage />} />
+              <Route path="students/view/:id" element={<StudentDetailsPage />} />
+              <Route path="parents" element={<ParentsPage />} />
+              <Route path="parents/add" element={<AddParentPage />} />
+              <Route path="routes" element={<RoutesPage />} />
+              <Route path="routes/add" element={<AddRoutePage />} />
+              <Route path="routes/edit/:id" element={<AddRoutePage />} />
+              <Route path="routes/live/:id" element={<LiveRouteMonitoring />} />
+              <Route path="stops" element={<StopsPage />} />
+              <Route path="stops/add" element={<AddStopPage />} />
+              <Route path="stops/edit/:id" element={<AddStopPage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
+              <Route path="reports" element={<ReportsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="audit-logs" element={<AuditLogsAdminPage />} />
+              <Route path="audit-logs/archived" element={<AuditLogsAdminPage />} />
+              {/* Restored Admin Protected Routes (Strictly Superadmin/Dealer) */}
               <Route path="admin" element={<ProtectedRoute allowedRoles={['superadmin', 'dealer']}><Outlet /></ProtectedRoute>}>
-                {/* Admin roster management grids */}
                 <Route path="organizations" element={<OrgsAdminPage />} />
                 <Route path="users" element={<UsersAdminPage />} />
                 <Route path="groups" element={<GroupsAdminPage />} />
@@ -79,30 +123,16 @@ function App() {
                 <Route path="vehicles/migration/:id" element={<MigrationPage />} />
                 <Route path="devices" element={<DevicesAdminPage />} />
                 <Route path="billing" element={<BillingAdminPage />} />
-                <Route path="renewal-config" element={<AdminRenewalsPage />} />
                 <Route path="profile" element={<OrganizationProfilePage />} />
-                <Route path="audit-logs" element={<AuditLogsAdminPage />} />
-                <Route path="settings" element={<SettingsAdminPage />} />
               </Route>
 
-              {/* Shared Protected Routes (All authenticated users including customers) */}
+              {/* Restored Customer / Shared Admin Protected Routes */}
               <Route path="admin" element={<ProtectedRoute allowedRoles={['superadmin', 'dealer', 'customer']}><Outlet /></ProtectedRoute>}>
-                {/* System and Integrations */}
                 <Route path="fuel" element={<FuelAdminPage />} />
                 <Route path="alerts" element={<AlertsAdminPage />} />
                 <Route path="geofences" element={<GeofencesAdminPage />} />
-                <Route path="reports" element={<ReportsAdminPage />} />
-                <Route path="reports/trip" element={<TripReportPage />} />
-                <Route path="reports/distance" element={<DailyDistanceReportPage />} />
-                <Route path="reports/route" element={<RouteHistoryReportPage />} />
-                <Route path="reports/overspeeding" element={<OverspeedingReportPage />} />
-                <Route path="reports/stoppage" element={<StoppageReportPage />} />
-                <Route path="reports/consolidated" element={<ConsolidatedReportPage />} />
-                <Route path="reports/individual" element={<IndividualReportPage />} />
               </Route>
 
-              {/* These are not strictly /admin paths but act like it, keeping them unprotected or as is based on existing paths */}
-              <Route path="renewals" element={<CustomerRenewalsPage />} />
               <Route path="onBoardDevice" element={<OnBoardDevicePage />} />
             </Route>
 

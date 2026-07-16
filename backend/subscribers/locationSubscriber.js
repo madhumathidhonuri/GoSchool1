@@ -268,6 +268,31 @@ async function start(io) {
       if (isLive && !data.isHeartbeat) {
         const alertsToTrigger = [];
 
+        // Fetch Organization Settings (cached) for Dynamic Limits
+        const orgSettingsKey = `org:settings:${orgId}`;
+        let orgSettingsRaw = await redis.get(orgSettingsKey);
+        let speedLimit = 50; // default
+        if (orgSettingsRaw) {
+          speedLimit = JSON.parse(orgSettingsRaw).speed_limit_kmh || 50;
+        } else {
+          const profileResult = await db.query('SELECT speed_limit_kmh FROM organization_profiles WHERE organization_id = $1', [orgId]);
+          if (profileResult.rows[0]) {
+            speedLimit = profileResult.rows[0].speed_limit_kmh || 50;
+          }
+          await redis.set(orgSettingsKey, JSON.stringify({ speed_limit_kmh: speedLimit }), 'EX', 300); // 5 min cache
+        }
+
+        // Check 0: Dynamic Overspeed Alert
+        if (speed > speedLimit) {
+          // Prevent spamming overspeed by checking if we recently fired it
+          const overspeedAlertFiredKey = `vehicle:overspeed_alert:${vehicleId}`;
+          const recentlyOverspeed = await redis.get(overspeedAlertFiredKey);
+          if (!recentlyOverspeed) {
+            alertsToTrigger.push({ type: 'overspeed', text: `Overspeed Alert: Vehicle speed (${speed} km/h) exceeded the limit of ${speedLimit} km/h.` });
+            await redis.set(overspeedAlertFiredKey, 'true', 'EX', 60); // Cool down for 60s
+          }
+        }
+
         // Check A: Ignition ON transition
         if (finalIgnition === true && (!prevState || prevState.ignition === false)) {
           alertsToTrigger.push({ type: 'ignition_on', text: 'Ignition ON Alert: Vehicle started.' });

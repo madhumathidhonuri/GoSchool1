@@ -16,9 +16,10 @@ router.use(authenticate);
 router.get('/', VehicleController.getAllVehicles);
 router.get('/:id', VehicleController.getVehicleById);
 router.post('/', authorize('superadmin', 'dealer'), VehicleController.createVehicle);
-router.put('/:id', authorize('superadmin', 'dealer'), VehicleController.updateVehicle);
+router.put('/:id', authorize('superadmin', 'dealer', 'school_admin', 'principal'), VehicleController.updateVehicle);
 router.delete('/:id', authorize('superadmin'), VehicleController.deleteVehicle);
-router.post('/:id/migrate', authorize('superadmin', 'dealer'), VehicleController.migrateVehicle);
+router.post('/:id/migrate', authorize('superadmin', 'dealer', 'school_admin', 'principal'), VehicleController.migrateVehicle);
+router.post('/:id/assign-driver', authorize('superadmin', 'dealer', 'school_admin', 'principal'), VehicleController.assignDriver);
 
 // Analytics, History & Live Route
 router.get('/:id/history', VehicleController.getVehicleHistory);

@@ -1,16 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { formatLocalDate } from '../../utils/dateUtils';
-import { Menu, Wifi, WifiOff, Bell, Clock as ClockIcon } from 'lucide-react';
+import { Menu, Wifi, WifiOff, Bell, Clock as ClockIcon, Search, MessageSquare, User } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSocket } from '../../hooks/useSocket';
-import * as adminApi from '../../api/adminApi';
 
-const Topbar = ({ onMenuClick, vehicles = [] }) => {
+const Topbar = ({ onMenuClick }) => {
   const { user } = useAuth();
   const { connected, socket } = useSocket();
-  const [stats, setStats] = useState({ total: 0, online: 0, offline: 0 });
   const [time, setTime] = useState(new Date());
-
   const [alerts, setAlerts] = useState([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [latestToast, setLatestToast] = useState(null);
@@ -18,79 +15,42 @@ const Topbar = ({ onMenuClick, vehicles = [] }) => {
   useEffect(() => {
     if (!socket) return;
     const handleNewAlert = (data) => {
-      setAlerts((prev) => [data, ...prev].slice(0, 15)); // Keep 15 latest
-
-      // Play Beep Sound
-      try {
-        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        const oscillator = audioContext.createOscillator();
-        const gainNode = audioContext.createGain();
-        oscillator.connect(gainNode);
-        gainNode.connect(audioContext.destination);
-        oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(800, audioContext.currentTime); // 800Hz beep
-        gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
-        oscillator.start();
-        setTimeout(() => oscillator.stop(), 200); // 200ms beep
-      } catch (e) { console.warn('Audio play blocked'); }
-
-      // Show Visual Toast
+      setAlerts((prev) => [data, ...prev].slice(0, 15));
       setLatestToast(data);
-      setTimeout(() => setLatestToast(null), 5000); // Hide after 5 seconds
+      setTimeout(() => setLatestToast(null), 5000);
     };
     socket.on('alert:new', handleNewAlert);
     return () => socket.off('alert:new', handleNewAlert);
   }, [socket]);
 
-  // Live clock
   useEffect(() => {
     const t = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
-
-  // Fleet stats from vehicles prop or API fallback
-  useEffect(() => {
-    if (vehicles.length > 0) {
-      const online = vehicles.filter(v => v.is_online).length;
-      setStats({ total: vehicles.length, online, offline: vehicles.length - online });
-    } else {
-      adminApi.getDashboardStats().then(res => {
-        if (res?.success && res?.data) {
-          setStats({
-            total: parseInt(res.data.total_vehicles) || 0,
-            online: parseInt(res.data.online_vehicles) || 0,
-            offline: parseInt(res.data.offline_vehicles) || 0,
-          });
-        }
-      }).catch(() => { });
-    }
-  }, [vehicles]);
 
   const timeStr = time.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
   const dateStr = formatLocalDate(time);
 
   return (
     <header style={{
-      height: '56px',
+      height: '70px',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      padding: '0 20px',
-      background: '#223A57',
-      borderBottom: '1px solid #475569',
+      padding: '0 24px',
+      background: 'var(--sidebar-bg)', // #2B2B2B
+      borderBottom: '1px solid var(--border)', // #3A3A3A
       flexShrink: 0,
       zIndex: 30,
     }}>
-      {/* Left: logo + org */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-
-        {/* Hamburger Menu */}
+      {/* Left: Hamburger + Logo */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
         <button
           onClick={onMenuClick}
           style={{
             background: 'transparent',
             border: 'none',
-            color: '#f1f5f9',
+            color: 'var(--primary)',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
@@ -101,125 +61,128 @@ const Topbar = ({ onMenuClick, vehicles = [] }) => {
           <Menu size={24} />
         </button>
 
-        {/* Logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginRight: '24px' }}>
+        {/* Logo & Platform Name */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{
-            width: '36px', height: '36px',
-            borderRadius: '8px',
+            width: '38px', height: '38px',
+            borderRadius: '10px',
             overflow: 'hidden',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 4px 10px rgba(249,115,22,0.3)',
+            border: '1px solid var(--primary)',
+            background: 'rgba(212, 160, 23, 0.1)',
+            boxShadow: '0 4px 10px rgba(212, 160, 23, 0.2)',
           }}>
-            <img src="/fuelimage.png" alt="FuelTracks" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <span style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '18px', fontFamily: 'var(--font-heading)' }}>S</span>
           </div>
           <div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: '#f1f5f9', letterSpacing: '-0.03em', lineHeight: 1.1 }}>
-              FuelTracks
+            <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-inverse)', letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
+              School Bus Management Platform
             </div>
-            <div style={{ fontSize: '9px', fontWeight: 600, color: '#f97316', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-              Enterprise
+            <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--primary)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+              Enterprise SaaS
             </div>
           </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-          <div style={{
-            width: '5px', height: '5px', borderRadius: '50%',
-            background: '#f97316',
-            boxShadow: '0 0 6px rgba(249,115,22,0.5)',
-          }} />
-          <span
-            className="hidden sm:block"
-            style={{
-            fontSize: '12px', fontWeight: 600, color: '#f1f5f9',
-            maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          }}>
-            {user?.orgName || 'Platform Workspace'}
-          </span>
         </div>
       </div>
 
-      {/* Right: stats + clock + socket */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      {/* Middle: Modern Search Bar */}
+      <div className="hidden lg:flex" style={{ flex: 1, justifySelf: 'center', maxWidth: '380px', margin: '0 32px' }}>
+        <div style={{ position: 'relative', width: '100%' }}>
+          <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }}>
+            <Search size={18} />
+          </span>
+          <input
+            type="text"
+            placeholder="Search schools, buses, routes..."
+            style={{
+              width: '100%',
+              padding: '10px 16px 10px 42px',
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid var(--border)',
+              borderRadius: '99px',
+              color: 'var(--text-inverse)',
+              fontSize: '14px',
+              outline: 'none',
+              transition: 'all 0.3s ease'
+            }}
+            onFocus={e => { e.target.style.borderColor = 'var(--primary)'; e.target.style.background = 'rgba(255,255,255,0.1)'; }}
+            onBlur={e => { e.target.style.borderColor = 'var(--border)'; e.target.style.background = 'rgba(255,255,255,0.06)'; }}
+          />
+        </div>
+      </div>
 
-        {/* Fleet stats */}
-        <div className="hidden md:flex" style={{ alignItems: 'center', gap: '12px' }}>
-          {[
-            { label: 'Total', value: stats.total, color: '#f1f5f9' },
-            { label: 'Online', value: stats.online, color: '#f97316', dot: true },
-            { label: 'Offline', value: stats.offline, color: '#0ea5e9', dot: true },
-          ].map(({ label, value, color, dot }) => (
-            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-              {dot && (
-                <div style={{
-                  width: '6px', height: '6px', borderRadius: '50%', background: color,
-                  boxShadow: color === '#f97316' ? '0 0 6px rgba(249,115,22,0.4)' : 'none',
-                }} />
-              )}
-              <span style={{ fontSize: '11px', color: '#93c5fd', fontWeight: 500 }}>{label}</span>
-              <span style={{
-                fontSize: '12px', fontWeight: 700, color,
-                fontFamily: 'JetBrains Mono, monospace', letterSpacing: '-0.02em',
-              }}>
-                {value}
-              </span>
-            </div>
-          ))}
+      {/* Right: Notifications, Messages, Time, Profile */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+        
+        {/* Connection status */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{
+            width: '8px', height: '8px', borderRadius: '50%',
+            background: connected ? 'var(--success)' : 'var(--danger)',
+            boxShadow: `0 0 8px ${connected ? 'var(--success)' : 'var(--danger)'}`
+          }} />
+          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+            {connected ? 'Live' : 'Offline'}
+          </span>
         </div>
 
-        {/* Divider */}
-        <div className="hidden md:block" style={{ width: '1px', height: '20px', background: '#ea580c' }} />
-
         {/* Live clock */}
-        <div className="hidden sm:flex" style={{ textAlign: 'right', alignItems: 'center', gap: '8px' }}>
-          <ClockIcon size={14} color="#93c5fd" />
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: 700, color: '#f1f5f9', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.02em', lineHeight: '1' }}>
+        <div className="hidden md:flex" style={{ alignItems: 'center', gap: '8px' }}>
+          <ClockIcon size={16} color="var(--primary)" />
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-inverse)', fontFamily: 'monospace' }}>
               {timeStr}
             </div>
-            <div style={{ fontSize: '9px', color: '#93c5fd', fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase', marginTop: '2px' }}>
+            <div style={{ fontSize: '10px', color: 'var(--text-secondary)', fontWeight: 500 }}>
               {dateStr}
             </div>
           </div>
         </div>
 
-        {/* Divider */}
-        <div className="hidden sm:block" style={{ width: '1px', height: '20px', background: '#ea580c' }} />
+        <div style={{ width: '1px', height: '24px', background: 'var(--border)' }} />
 
-        {/* Notifications */}
-        <div style={{ position: 'relative', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setShowDropdown(!showDropdown)}>
-          <Bell size={18} color="#f1f5f9" />
+        {/* Messages Icon */}
+        <button style={{ background: 'transparent', border: 'none', color: 'var(--text-inverse)', cursor: 'pointer', display: 'flex', position: 'relative' }}>
+          <MessageSquare size={20} style={{ color: 'var(--primary)' }} />
+        </button>
+
+        {/* Notifications Icon */}
+        <div style={{ position: 'relative', cursor: 'pointer', display: 'flex', alignItems: 'center' }} onClick={() => setShowDropdown(!showDropdown)}>
+          <Bell size={20} style={{ color: 'var(--primary)' }} />
           {alerts.length > 0 && (
             <div style={{
-              position: 'absolute', top: '-2px', right: '-2px',
-              width: '14px', height: '14px', borderRadius: '50%',
-              background: '#f97316', color: 'white',
+              position: 'absolute', top: '-6px', right: '-6px',
+              width: '16px', height: '16px', borderRadius: '50%',
+              background: 'var(--accent)', color: 'var(--text-primary)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '9px', fontWeight: 'bold', border: '2px solid #223A57',
+              fontSize: '9px', fontWeight: 'bold', border: '2px solid var(--sidebar-bg)',
             }}>
               {alerts.length}
             </div>
           )}
+          
           {showDropdown && (
             <div style={{
-              position: 'absolute', top: '30px', right: '0', width: '300px', background: '#fff', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', zIndex: 100, border: '1px solid #e5e7eb', overflow: 'hidden'
+              position: 'absolute', top: '35px', right: '0', width: '320px',
+              background: 'var(--bg-card)', borderRadius: '12px',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.15)', zIndex: 100,
+              border: '2px solid var(--border)', overflow: 'hidden'
             }} onClick={(e) => e.stopPropagation()}>
-              <div style={{ padding: '12px 16px', borderBottom: '1px solid #e5e7eb', fontWeight: 700, fontSize: '13px', background: '#f8fafc', color: '#111827', display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-light)', fontWeight: 700, fontSize: '14px', background: 'var(--bg-surface)', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between' }}>
                 <span>Recent Alerts</span>
                 {alerts.length > 0 && (
-                  <span style={{ fontSize: '11px', color: '#6B7280', cursor: 'pointer', fontWeight: 500 }} onClick={(e) => { e.stopPropagation(); setAlerts([]); }}>Clear</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: 600 }} onClick={(e) => { e.stopPropagation(); setAlerts([]); }}>Clear</span>
                 )}
               </div>
               <div style={{ maxHeight: '350px', overflowY: 'auto' }}>
                 {alerts.length === 0 ? (
-                  <div style={{ padding: '32px 16px', textAlign: 'center', fontSize: '13px', color: '#9CA3B8' }}>No new alerts in this session</div>
+                  <div style={{ padding: '32px 16px', textAlign: 'center', fontSize: '13px', color: 'var(--text-secondary)' }}>No new alerts in this session</div>
                 ) : alerts.map((a, i) => (
-                  <div key={i} style={{ padding: '12px 16px', borderBottom: i < alerts.length - 1 ? '1px solid #f3f4f6' : 'none', fontSize: '12px', display: 'flex', gap: '12px' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444', flexShrink: 0, marginTop: '4px' }} />
+                  <div key={i} style={{ padding: '12px 16px', borderBottom: i < alerts.length - 1 ? '1px solid var(--border-light)' : 'none', fontSize: '13px', display: 'flex', gap: '12px' }}>
+                    <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--danger)', flexShrink: 0, marginTop: '5px' }} />
                     <div>
-                      <div style={{ fontWeight: 700, color: '#111827', marginBottom: '2px' }}>{a.vehicleName} <span style={{ color: '#6B7280', fontWeight: 500 }}>({a.plate})</span></div>
-                      <div style={{ color: '#475569', lineHeight: 1.4, marginBottom: '6px' }}>{a.alertText}</div>
-                      <div style={{ color: '#9ca3af', fontSize: '10px', fontWeight: 600 }}>{new Date(a.deviceTime).toLocaleTimeString()}</div>
+                      <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{a.vehicleName}</div>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '12px', lineHeight: 1.4 }}>{a.alertText}</div>
                     </div>
                   </div>
                 ))}
@@ -228,56 +191,33 @@ const Topbar = ({ onMenuClick, vehicles = [] }) => {
           )}
         </div>
 
-        {/* Socket status pill */}
+        {/* Profile Avatar */}
         <div style={{
-          display: 'flex', alignItems: 'center', gap: '5px',
-          padding: '4px 10px',
-          borderRadius: '99px',
-          background: connected ? '#f97316' : '#475569',
-          border: `1px solid ${connected ? '#7ea0b6' : '#3b82f6'}`,
+          width: '36px', height: '36px',
+          borderRadius: '50%',
+          border: '2px solid var(--primary)',
+          background: 'rgba(255,255,255,0.1)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          cursor: 'pointer'
         }}>
-          {connected
-            ? <Wifi size={12} color="#ffffff" />
-            : <WifiOff size={12} color="#f1f5f9" />
-          }
-          <span style={{
-            fontSize: '10px', fontWeight: 700,
-            letterSpacing: '0.08em', textTransform: 'uppercase',
-            color: connected ? '#ffffff' : '#4d6076',
-          }}>
-            {connected ? 'Live' : 'Off'}
-          </span>
+          <User size={18} style={{ color: 'var(--primary)' }} />
         </div>
       </div>
 
-      {/* Global Live Toast Notification */}
+      {/* Toast popup */}
       {latestToast && (
         <div style={{
-          position: 'fixed', top: '70px', right: '20px', zIndex: 1000,
-          background: '#fff', borderRadius: '12px', borderLeft: '4px solid #EF4444',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.15)', padding: '16px',
+          position: 'fixed', top: '80px', right: '24px', zIndex: 1000,
+          background: 'var(--bg-card)', borderRadius: '12px', borderLeft: '4px solid var(--primary)',
+          boxShadow: '0 10px 30px rgba(0,0,0,0.15)', padding: '16px',
           display: 'flex', gap: '12px', width: '320px', animation: 'fadeInDown 0.3s ease'
         }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Bell size={20} color="#EF4444" />
-          </div>
           <div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#111827', marginBottom: '2px' }}>{latestToast.alertType.toUpperCase()} ALERT</div>
-            <div style={{ fontSize: '12px', color: '#6B7280', marginBottom: '4px' }}>
-              <span style={{ fontWeight: 700, color: '#4d6076' }}>{latestToast.vehicleName}</span> ({latestToast.plate})
-            </div>
-            <div style={{ fontSize: '13px', color: '#111827', lineHeight: 1.4 }}>{latestToast.alertText}</div>
+            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>ALERT RECEIVED</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{latestToast.alertText}</div>
           </div>
         </div>
       )}
-
-      <style dangerouslySetInnerHTML={{
-        __html: `
-        @keyframes fadeInDown {
-          from { opacity: 0; transform: translateY(-20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}} />
     </header>
   );
 };

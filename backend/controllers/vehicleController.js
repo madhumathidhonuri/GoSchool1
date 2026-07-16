@@ -630,6 +630,44 @@ const VehicleController = {
     } catch (err) {
       next(err);
     }
+  },
+
+  /**
+   * Assign a driver to this vehicle
+   * POST /api/vehicles/:id/assign-driver
+   */
+  async assignDriver(req, res, next) {
+    try {
+      const { id } = req.params;
+      const { driverId } = req.body;
+
+      // Access Check
+      if (req.user.role !== 'superadmin') {
+        const belongs = await VehicleModel.belongsToOrg(id, req.user.orgId);
+        if (!belongs) {
+          return res.status(403).json({
+            success: false,
+            error: 'Access denied to vehicle.',
+            code: 'FORBIDDEN'
+          });
+        }
+      }
+
+      // 1. Unassign any existing drivers from this vehicle
+      await db.query(`UPDATE drivers SET assigned_vehicle_id = NULL WHERE assigned_vehicle_id = $1`, [id]);
+      
+      // 2. Assign the new driver (if one was selected)
+      if (driverId) {
+        await db.query(`UPDATE drivers SET assigned_vehicle_id = $1 WHERE id = $2`, [id, driverId]);
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Driver successfully assigned to vehicle.'
+      });
+    } catch (err) {
+      next(err);
+    }
   }
 };
 

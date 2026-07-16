@@ -149,7 +149,7 @@ const DeviceOnboardingPage = () => {
 
         // Step 2: Create User
         if (!newUser.name || !newUser.email || !newUser.password) throw new Error("User details (name, email, password) are required.");
-        const userRes = await adminApi.createUser({ name: newUser.name, email: newUser.email, password: newUser.password, role: 'customer', org_id: activeOrgId, is_active: true });
+        const userRes = await adminApi.createUser({ name: newUser.name, email: newUser.email, password: newUser.password, role: 'principal', org_id: activeOrgId, is_active: true });
 
         // Step 3: Create Group
         if (!newGroup.name) throw new Error("Group Name is required.");
@@ -293,7 +293,7 @@ const DeviceOnboardingPage = () => {
             <div style={{ display: 'flex', gap: '24px' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '14px', fontWeight: 600, color: '#111827' }}>
                 <input type="radio" name="flowType" value="existing" checked={flowType === 'existing'} onChange={() => setFlowType('existing')} style={{ accentColor: '#f97316', width: '16px', height: '16px' }} />
-                Existing User Flow
+                Assign to Existing School
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '14px', fontWeight: 600, color: '#111827' }}>
                 <input type="radio" name="flowType" value="new" checked={flowType === 'new'} onChange={() => setFlowType('new')} style={{ accentColor: '#f97316', width: '16px', height: '16px' }} />
@@ -302,27 +302,19 @@ const DeviceOnboardingPage = () => {
             </div>
           </div>
 
-          {/* EXISTING USER FLOW */}
+          {/* EXISTING SCHOOL FLOW */}
           {flowType === 'existing' && (
             <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '24px', boxShadow: '0 4px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div>
                 <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#EEF5F8', color: '#f97316', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px' }}>1</span>
-                  Select Existing User
+                  Select Existing School
                 </h2>
-                <select value={selectedUserId} onChange={e => setSelectedUserId(e.target.value)} style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '14px', outline: 'none', background: '#FFF', color: '#111827', boxSizing: 'border-box' }}>
-                  <option value="">Select User...</option>
-                  {allUsers.map(u => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+                <select value={selectedOrgId} onChange={e => setSelectedOrgId(e.target.value)} style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '14px', outline: 'none', background: '#FFF', color: '#111827', boxSizing: 'border-box' }}>
+                  <option value="">Select School (Organization)...</option>
+                  {allOrgs.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
                 </select>
               </div>
-
-              {selectedOrgId && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px', background: '#EEF5F8', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                  <Building2 size={16} color="#64748B" />
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Auto-loaded Organization:</span>
-                  <span style={{ fontSize: '13px', fontWeight: 800, color: '#111827' }}>{allOrgs.find(o => o.id === selectedOrgId)?.name || 'Unknown'}</span>
-                </div>
-              )}
 
               <div>
                 <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>

@@ -98,6 +98,17 @@ export const getAuditStats = async () => {
   return response.data;
 };
 
+export const getArchivedLogs = async (params = {}) => {
+  const query = new URLSearchParams({ ...params }).toString();
+  const response = await axiosInstance.get(`/api/audit/archived?${query}`);
+  return response.data;
+};
+
+export const archiveLogs = async () => {
+  const response = await axiosInstance.post(`/api/audit/archive`);
+  return response.data;
+};
+
 export const impersonateUser = async (id) => {
   const response = await axiosInstance.post(`/api/admin/users/${id}/impersonate`);
   return response.data;

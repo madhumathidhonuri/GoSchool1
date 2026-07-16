@@ -110,7 +110,10 @@ const VehicleModel = {
     params.push(limit, offset);
     const result = await db.query(
       `SELECT v.id, v.org_id, v.imei, v.name, v.plate, v.model,
-              v.driver_name, v.driver_phone, v.is_active, v.created_at,
+              COALESCE((SELECT name FROM drivers WHERE assigned_vehicle_id = v.id AND status = 'Active' LIMIT 1), v.driver_name) as driver_name, 
+              COALESCE((SELECT phone FROM drivers WHERE assigned_vehicle_id = v.id AND status = 'Active' LIMIT 1), v.driver_phone) as driver_phone,
+              (SELECT name FROM bus_attendants WHERE assigned_vehicle_id = v.id AND status = 'Active' LIMIT 1) as attendant_name,
+              v.is_active, v.created_at,
               v.server_name, v.gps_sim_no, v.device_version, v.timezone,
               v.apn, v.licence_issued_date, v.licence_expire_date, v.metadata,
               o.name as org_name,
@@ -132,7 +135,7 @@ const VehicleModel = {
        LEFT JOIN groups g ON vg.group_id = g.id
        ${whereClause}
        GROUP BY v.id, v.org_id, v.imei, v.name, v.plate, v.model,
-                v.driver_name, v.driver_phone, v.is_active, v.created_at,
+                v.is_active, v.created_at,
                 v.server_name, v.gps_sim_no, v.device_version, v.timezone,
                 v.apn, v.licence_issued_date, v.licence_expire_date, v.metadata,
                 o.name, vls.lat, vls.lng, vls.speed, vls.fuel, vls.ignition,
@@ -151,6 +154,29 @@ const VehicleModel = {
         totalPages: Math.ceil(total / limit),
       },
     };
+  },
+
+  /**
+   * Assign vehicle to groups
+   */
+  async assignToGroups(vehicleId, groupIds) {
+    const client = await db.getClient();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM vehicle_groups WHERE vehicle_id = $1', [vehicleId]);
+      for (const gId of groupIds) {
+        await client.query(
+          'INSERT INTO vehicle_groups (vehicle_id, group_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+          [vehicleId, gId]
+        );
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   },
 
   /**

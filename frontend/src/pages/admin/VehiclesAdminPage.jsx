@@ -28,6 +28,7 @@ const VehiclesAdminPage = () => {
   const [error, setError] = useState(null);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedOrgFilter, setSelectedOrgFilter] = useState('');
 
   // Details Panel State
   const [viewingVehicle, setViewingVehicle] = useState(null);
@@ -62,11 +63,13 @@ const VehiclesAdminPage = () => {
     }
   };
 
-  const filtered = vehicles.filter(v =>
-    v.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    v.plate?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    v.imei?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filtered = vehicles.filter(v => {
+    const matchesSearch = v.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          v.plate?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          v.imei?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesOrg = selectedOrgFilter ? v.org_id === selectedOrgFilter : true;
+    return matchesSearch && matchesOrg;
+  });
 
   return (
     <div style={{ padding: '32px', background: '#EEF5F8', height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
@@ -88,26 +91,43 @@ const VehiclesAdminPage = () => {
           boxShadow: '0 4px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column',
           flex: viewingVehicle ? '1' : '100%', transition: 'all 0.3s ease', overflow: 'hidden'
         }}>
-          {/* Search Bar */}
+          {/* Search Bar & Filters */}
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 p-4 sm:px-5 border-b border-slate-200">
-            <div style={{ position: 'relative', width: '100%', maxWidth: '320px' }}>
-              <Search style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} size={16} />
-              <input
-                type="text"
-                placeholder="Search name, plate, IMEI..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{
-                  width: '100%', padding: '10px 14px 10px 38px',
-                  borderRadius: '10px', border: '1px solid #CBD5E1',
-                  fontSize: '14px', outline: 'none', color: '#111827', boxSizing: 'border-box'
-                }}
-              />
+            <div style={{ display: 'flex', gap: '12px', width: '100%', maxWidth: '600px' }}>
+              <div style={{ position: 'relative', flex: 1 }}>
+                <Search style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} size={16} />
+                <input
+                  type="text"
+                  placeholder="Search name, plate, IMEI..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  style={{
+                    width: '100%', padding: '10px 14px 10px 38px',
+                    borderRadius: '10px', border: '1px solid #CBD5E1',
+                    fontSize: '14px', outline: 'none', color: '#111827', boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+              {user?.role === 'superadmin' && orgs.length > 0 && (
+                <select
+                  value={selectedOrgFilter}
+                  onChange={e => setSelectedOrgFilter(e.target.value)}
+                  style={{
+                    padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1',
+                    fontSize: '14px', outline: 'none', color: '#111827', background: '#FFF', minWidth: '160px'
+                  }}
+                >
+                  <option value="">All Schools</option>
+                  {orgs.map(o => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: '16px', fontSize: '13px', fontWeight: 600 }}>
-              <span style={{ color: '#64748B' }}>Total: <span style={{ color: '#111827' }}>{vehicles.length}</span></span>
-              <span style={{ color: '#64748B' }}>Online: <span style={{ color: '#10B981' }}>{vehicles.filter(v => v.is_online).length}</span></span>
+              <span style={{ color: '#64748B' }}>Total: <span style={{ color: '#111827' }}>{filtered.length}</span></span>
+              <span style={{ color: '#64748B' }}>Online: <span style={{ color: '#10B981' }}>{filtered.filter(v => v.is_online).length}</span></span>
             </div>
           </div>
 
@@ -127,7 +147,7 @@ const VehiclesAdminPage = () => {
               <table style={{ minWidth: '2400px', width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                    {['Vehicle ID', 'Vehicle Name', 'Registration No', 'Device ID', 'Server Name', 'Last Comm Time', 'GPS Sim No', 'Status', 'Device Model', 'Version', 'TimeZone', 'APN', 'Licence Issued', 'Onboard Date', 'Licence Expire', 'Made In', 'Mfg Date', 'Chassis No', 'Alt Vehicle Name', 'Service Engineer', 'Salesman', 'Ticket Id', 'Sensor No', 'Remarks', 'Action'].map(h => (
+                    {['Vehicle ID', 'Vehicle Name', 'Organization', 'Registration No', 'Device ID', 'Server Name', 'Last Comm Time', 'GPS Sim No', 'Status', 'Device Model', 'Version', 'TimeZone', 'APN', 'Licence Issued', 'Onboard Date', 'Licence Expire', 'Made In', 'Mfg Date', 'Chassis No', 'Alt Vehicle Name', 'Service Engineer', 'Salesman', 'Ticket Id', 'Sensor No', 'Remarks', 'Action'].map(h => (
                       <th key={h} style={{ padding: '16px 20px', fontSize: '12px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
                         {h}
                       </th>
@@ -137,7 +157,7 @@ const VehiclesAdminPage = () => {
                 <tbody>
                   {filtered.length === 0 ? (
                     <tr>
-                      <td colSpan="25" style={{ padding: '60px', textAlign: 'center', color: '#6B7280', fontSize: '14px' }}>No vehicles found.</td>
+                      <td colSpan="26" style={{ padding: '60px', textAlign: 'center', color: '#6B7280', fontSize: '14px' }}>No vehicles found.</td>
                     </tr>
                   ) : filtered.map((v) => (
                     <tr
@@ -154,6 +174,7 @@ const VehiclesAdminPage = () => {
                     >
                       <td style={{ padding: '16px 20px', fontSize: '13px', color: '#111827', fontWeight: 600, fontFamily: 'monospace' }}>{v.metadata?.vehicleId || '-'}</td>
                       <td style={{ padding: '16px 20px', fontSize: '13px', color: '#111827', fontWeight: 700 }}>{v.name || '-'}</td>
+                      <td style={{ padding: '16px 20px', fontSize: '13px', color: '#f97316', fontWeight: 600 }}>{v.org_name || '-'}</td>
                       <td style={{ padding: '16px 20px', fontSize: '13px', color: '#111827', fontWeight: 700 }}>{v.plate || '-'}</td>
                       <td style={{ padding: '16px 20px', fontSize: '13px', color: '#111827', fontWeight: 600, fontFamily: 'monospace' }}>{v.imei || '-'}</td>
                       <td style={{ padding: '16px 20px', fontSize: '13px', color: '#475569' }}>{v.server_name || '-'}</td>

@@ -1,292 +1,282 @@
 import React, { useState, useEffect } from 'react';
-import { formatLocalDate } from '../../utils/dateUtils';
-import { useNavigate } from 'react-router-dom';
-import { Users, Users2, Truck, Activity, AlertTriangle } from 'lucide-react';
+import axiosInstance from '../../api/axios';
+import { 
+  Building, 
+  Users, 
+  UserCheck, 
+  Bus, 
+  Navigation, 
+  Wifi, 
+  WifiOff, 
+  Calendar, 
+  AlertTriangle,
+  ArrowRight,
+  TrendingUp,
+  Compass
+} from 'lucide-react';
+import { 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  Tooltip, 
+  ResponsiveContainer, 
+  PieChart, 
+  Pie, 
+  Cell, 
+  LineChart, 
+  Line,
+  CartesianGrid
+} from 'recharts';
 
-import { useVehicles } from '../../hooks/useVehicles';
-import { getDashboardStats } from '../../api/adminApi';
-import { useAuth } from '../../hooks/useAuth';
-import CustomerDashboard from './CustomerDashboard';
+const CHART_DATA_TRIPS = [
+  { name: 'Mon', morning: 0, evening: 0 },
+  { name: 'Tue', morning: 0, evening: 0 },
+  { name: 'Wed', morning: 0, evening: 0 },
+  { name: 'Thu', morning: 0, evening: 0 },
+  { name: 'Fri', morning: 0, evening: 0 }
+];
 
-const StatCard = ({ label, value, color, icon: Icon, onClick }) => (
-  <div
-    onClick={onClick}
-    className="flex-1 min-w-[140px] md:min-w-[160px] p-3 md:p-4 bg-white rounded-[12px] md:rounded-[16px] border border-slate-100 shadow-[0_4px_12px_rgba(0,0,0,0.04)] cursor-pointer transition-all duration-200"
-    style={{
-      borderTop: `4px solid ${color}`,
-      display: 'flex',
-      alignItems: 'center',
-      gap: '12px',
-    }}
-    onMouseEnter={e => {
-      e.currentTarget.style.transform = 'translateY(-2px)';
-      e.currentTarget.style.boxShadow = `0 12px 24px ${color}15`;
-      e.currentTarget.style.borderColor = `${color}30`;
-      e.currentTarget.style.borderTopColor = color;
-    }}
-    onMouseLeave={e => {
-      e.currentTarget.style.transform = 'none';
-      e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.04)';
-      e.currentTarget.style.borderColor = '#F1F5F9';
-      e.currentTarget.style.borderTopColor = '#2E4867';
-    }}
-  >
-    <div className="w-[32px] h-[32px] md:w-[40px] md:h-[40px] rounded-[10px] md:rounded-[12px] shrink-0 flex items-center justify-center" style={{
-      background: `${color}10`,
-    }}>
-      <Icon className="w-[16px] md:w-[20px] h-[16px] md:h-[20px]" color={color} />
-    </div>
-    <div>
-      <div className="text-[18px] md:text-[24px] font-[800] text-gray-900 leading-none">
-        {value}
-      </div>
-      <div className="text-[11px] md:text-[13px] text-gray-500 font-[600] mt-[2px]">
-        {label}
-      </div>
-    </div>
-  </div>
-);
+const CHART_DATA_BUS_STATUS = [
+  { name: 'Online (Running)', value: 18, color: '#2E7D32' },
+  { name: 'Online (Stopped)', value: 6, color: '#F9A825' },
+  { name: 'Offline', value: 4, color: '#C62828' },
+  { name: 'Maintenance', value: 2, color: '#1976D2' }
+];
 
-const LicenseCard = ({ title, total, used, available, color, labelUsed = 'Used', labelAvailable = 'Available' }) => (
+const MOCK_ALERTS = [];
+
+const StatCard = ({ label, value, icon: Icon, color }) => (
   <div 
-    className="flex-1 min-w-[140px] md:max-w-[220px] p-3 md:p-4 bg-white rounded-[12px] md:rounded-[16px] border border-slate-100 shadow-[0_4px_12px_rgba(0,0,0,0.04)] transition-all duration-200 flex flex-col items-center justify-center"
+    className="premium-card bg-white p-6"
     style={{
-      borderTop: `4px solid ${color}`,
-    }}
-    onMouseEnter={e => {
-      e.currentTarget.style.transform = 'translateY(-2px)';
-      e.currentTarget.style.boxShadow = `0 12px 24px ${color}15`;
-      e.currentTarget.style.borderColor = `${color}30`;
-      e.currentTarget.style.borderTopColor = color;
-    }}
-    onMouseLeave={e => {
-      e.currentTarget.style.transform = 'none';
-      e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.04)';
-      e.currentTarget.style.borderColor = '#F1F5F9';
-      e.currentTarget.style.borderTopColor = '#2E4867';
+      flex: '1 1 200px',
+      border: '2px solid var(--border)',
+      boxShadow: '0 4px 15px rgba(0,0,0,0.02)'
     }}
   >
-    <div className="text-[12px] md:text-[14px] text-gray-900 font-[700]">{title}</div>
-    <div className="text-[24px] md:text-[32px] font-[800] leading-none mt-[6px] mb-[10px] md:mb-[12px]" style={{ color: color }}>{total}</div>
-    <div className="flex w-full justify-around border-t border-slate-100 pt-[8px] md:pt-[12px]">
-      <div className="flex flex-col items-center">
-        <span className="text-[9px] md:text-[11px] text-gray-500 font-[600]">{labelUsed}</span>
-        <span className="text-[13px] md:text-[15px] font-[700]" style={{ color: color }}>{used}</span>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div>
+        <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)' }}>{value}</div>
+        <div style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600, marginTop: '4px' }}>{label}</div>
       </div>
-      <div className="w-[1px] bg-slate-50"></div>
-      <div className="flex flex-col items-center">
-        <span className="text-[9px] md:text-[11px] text-gray-500 font-[600]">{labelAvailable}</span>
-        <span className="text-[13px] md:text-[15px] font-[700]" style={{ color: color }}>{available}</span>
+      <div style={{
+        width: '44px', height: '44px', borderRadius: '10px',
+        background: 'rgba(212, 160, 23, 0.1)', border: '1px solid var(--primary)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)'
+      }}>
+        <Icon size={20} />
       </div>
     </div>
   </div>
 );
 
-
-
-const DashboardPage = ({ setAppVehicles }) => {
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const { vehicles, groups, loading, error } = useVehicles();
-  const [selectedVehicle, setSelectedVehicle] = useState(null);
-  const [quota, setQuota] = useState(null);
-  const [apiStats, setApiStats] = useState(null);
-  const isDealer = user?.role === 'dealer';
-
-  // Customer role gets the map-based fleet dashboard
-  if (user?.role === 'customer') {
-    return <CustomerDashboard setAppVehicles={setAppVehicles} />;
-  }
+const DashboardPage = () => {
+  const [summary, setSummary] = useState(null);
 
   useEffect(() => {
-    if (vehicles && setAppVehicles) setAppVehicles(vehicles);
-  }, [vehicles, setAppVehicles]);
-
-  useEffect(() => {
-    getDashboardStats()
+    axiosInstance.get('/api/schools/summary')
       .then(res => {
-        if (res.success) setApiStats(res.data);
+        if (res.data && res.data.success) {
+          setSummary(res.data.data);
+        }
       })
-      .catch(err => console.error("Failed to fetch dashboard stats", err));
-  }, [vehicles]);
+      .catch(err => console.error("Error fetching dashboard summary", err));
+  }, []);
 
-  useEffect(() => {
-    if (isDealer) {
-      import('../../api/adminApi').then(api => {
-        api.getDeviceQuota().then(res => {
-          if (res.success) setQuota(res.data);
-        }).catch(err => console.error("Failed to fetch quota", err));
-      });
-    }
-  }, [isDealer]);
-
-  const onlineCount = vehicles.filter(v => v.is_online).length;
-
-  const totalUsers = apiStats?.users ?? '-';
-  const totalGroups = groups.length || '-';
-  const totalVehicles = apiStats?.total_vehicles ?? vehicles.length;
-
-  const getTierStats = (type) => {
-    if (isDealer && quota) {
-      return {
-        total: quota.limits?.[type] || 0,
-        used: quota.used?.[type] || 0,
-        available: quota.available?.[type] || 0,
-        labelUsed: 'Used',
-        labelAvailable: 'Available'
-      };
-    } else {
-      // Superadmin or fallback
-      const typePrefixes = { 'Starter': 'ST', 'Basic': 'BC', 'Advanced': 'AD', 'Premium': 'EN' };
-      const prefix = typePrefixes[type];
-
-      let typeVehicles = vehicles.filter(v => {
-        if (v.metadata?.licenceType === type) return true;
-        if (v.licenceId && v.licenceId.startsWith(prefix)) return true;
-        return false;
-      });
-
-      if (typeVehicles.length === 0 && type === 'Basic') {
-        typeVehicles = vehicles;
-      }
-
-      const online = typeVehicles.filter(v => v.is_online).length;
-      return {
-        total: typeVehicles.length,
-        used: online,
-        available: typeVehicles.length - online,
-        labelUsed: 'Online',
-        labelAvailable: 'Offline'
-      };
-    }
+  // Use dynamic values if available, otherwise default to 0
+  const stats = {
+    schools: summary?.schools !== undefined ? summary.schools : 0,
+    students: summary?.students !== undefined ? summary.students : 0,
+    parents: summary?.parents !== undefined ? summary.parents : 0,
+    drivers: summary?.drivers !== undefined ? summary.drivers : 0,
+    buses: summary?.buses !== undefined ? summary.buses : 0,
+    routes: summary?.routes !== undefined ? summary.routes : 0,
+    onlineBuses: summary?.onlineBuses !== undefined ? summary.onlineBuses : 0,
+    offlineBuses: summary?.offlineBuses !== undefined ? summary.offlineBuses : 0,
+    trips: summary?.trips !== undefined ? summary.trips : 0,
+    alerts: summary?.todayAlerts !== undefined ? summary.todayAlerts : 0
   };
 
-  const starterStats = getTierStats('Starter');
-  const basicStats = getTierStats('Basic');
-  const advancedStats = getTierStats('Advanced');
-  const premiumStats = getTierStats('Premium');
-
-  // Compute expiring licenses within 30 days
-  const thirtyDaysFromNow = new Date();
-  thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
-
-  const expiringVehicles = vehicles.filter(v => {
-    if (!v.licence_expire_date) return false;
-    const expireDate = new Date(v.licence_expire_date);
-    return expireDate <= thirtyDaysFromNow;
-  }).sort((a, b) => new Date(a.licence_expire_date) - new Date(b.licence_expire_date));
+  const pieData = [
+    { name: 'Online Buses', value: stats.onlineBuses, color: '#2E7D32' },
+    { name: 'Offline Buses', value: stats.offlineBuses, color: '#C62828' }
+  ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 56px)', background: 'linear-gradient(to bottom, #f0f9ff 0%, #f0f9ff 30%, #f0f9ff 30%, #f0f9ff 100%)', overflowY: 'auto' }}>
-
-      {/* KPI Cards Row (Moved Basic Card Here) */}
-      <div className="p-4 md:p-6 flex flex-wrap items-stretch shrink-0 gap-3 md:gap-5">
-        <StatCard label="Users" value={totalUsers} color="#7C3AED" icon={Users} onClick={() => navigate('/admin/users')} />
-        <StatCard label="Groups" value={totalGroups} color="#3B82F6" icon={Users2} onClick={() => navigate('/admin/groups')} />
-        <StatCard label="Vehicles" value={totalVehicles} color="#EC4899" icon={Truck} onClick={() => navigate('/admin/vehicles')} />
-
-        <LicenseCard
-          title="Starter"
-          total={starterStats.total}
-          used={starterStats.used}
-          available={starterStats.available}
-          labelUsed={starterStats.labelUsed}
-          labelAvailable={starterStats.labelAvailable}
-          color="#10B981"
-        />
-        <LicenseCard
-          title="Basic"
-          total={basicStats.total}
-          used={basicStats.used}
-          available={basicStats.available}
-          labelUsed={basicStats.labelUsed}
-          labelAvailable={basicStats.labelAvailable}
-          color="#3B82F6"
-        />
-        <LicenseCard
-          title="Advanced"
-          total={advancedStats.total}
-          used={advancedStats.used}
-          available={advancedStats.available}
-          labelUsed={advancedStats.labelUsed}
-          labelAvailable={advancedStats.labelAvailable}
-          color="#F59E0B"
-        />
-        <LicenseCard
-          title="Premium"
-          total={premiumStats.total}
-          used={premiumStats.used}
-          available={premiumStats.available}
-          labelUsed={premiumStats.labelUsed}
-          labelAvailable={premiumStats.labelAvailable}
-          color="#8B5CF6"
-        />
+    <div className="animate-slide-up space-y-8">
+      {/* Header */}
+      <div>
+        <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', margin: 0 }}>
+          Enterprise Fleet Dashboard
+        </h1>
+        <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          Overview of schools, active buses, students, and critical safety alerts.
+        </p>
       </div>
 
-      {/* Main Layout: Expiring Licenses */}
-      <div style={{ display: 'flex', padding: '0 24px 24px 24px', minHeight: '500px', flexShrink: 0 }}>
-        <div style={{
-          flex: 1,
-          background: '#FFFFFF',
-          borderRadius: '16px',
-          border: '1px solid #E2E8F0',
-          boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden'
-        }}>
-          <div style={{ padding: '20px', borderBottom: '1px solid #F1F5F9', background: '#FAFAF9' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <AlertTriangle size={20} color="#F59E0B" />
-              Licenses Expiring Within 30 Days
-            </h3>
-            <p style={{ fontSize: '13px', color: '#6B7280', marginTop: '4px' }}>Vehicles requiring license renewal</p>
+      {/* Summary Cards Grid */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px' }}>
+        <StatCard label="Total Schools" value={stats.schools} icon={Building} />
+        <StatCard label="Total Students" value={stats.students.toLocaleString()} icon={Users} />
+        <StatCard label="Total Parents" value={stats.parents.toLocaleString()} icon={Users} />
+        <StatCard label="Total Drivers" value={stats.drivers} icon={UserCheck} />
+        <StatCard label="Total Buses" value={stats.buses} icon={Bus} />
+        <StatCard label="Active Routes" value={stats.routes} icon={Navigation} />
+        <StatCard label="Online Buses" value={stats.onlineBuses} icon={Wifi} />
+        <StatCard label="Offline Buses" value={stats.offlineBuses} icon={WifiOff} />
+        <StatCard label="Today's Trips" value={stats.trips} icon={Calendar} />
+        <StatCard label="Today's Alerts" value={stats.alerts} icon={AlertTriangle} />
+      </div>
+
+      {/* Charts section */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        {/* Weekly Trips Line Chart */}
+        <div className="premium-card bg-white p-6 lg:col-span-2" style={{ border: '2px solid var(--border)' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '20px', fontFamily: 'var(--font-heading)' }}>
+            Weekly Trip Performance Overview
+          </h2>
+          <div style={{ height: '300px' }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={CHART_DATA_TRIPS}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
+                <XAxis dataKey="name" stroke="var(--text-secondary)" />
+                <YAxis stroke="var(--text-secondary)" />
+                <Tooltip />
+                <Line type="monotone" dataKey="morning" stroke="var(--primary)" strokeWidth={3} name="Morning Shifts" />
+                <Line type="monotone" dataKey="evening" stroke="var(--accent)" strokeWidth={3} name="Evening Shifts" />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Bus Fleet Status Pie Chart */}
+        <div className="premium-card bg-white p-6" style={{ border: '2px solid var(--border)' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '20px', fontFamily: 'var(--font-heading)' }}>
+            Bus Fleet Status
+          </h2>
+          <div style={{ height: '220px' }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={pieData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={60}
+                  outerRadius={80}
+                  paddingAngle={5}
+                  dataKey="value"
+                >
+                  {pieData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '16px' }}>
+            {pieData.map(entry => (
+              <div key={entry.name} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
+                <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: entry.color }} />
+                <span style={{ color: 'var(--text-secondary)' }}>{entry.name}: <strong>{entry.value}</strong></span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+      </div>
+
+      {/* Alerts & Bottom section */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        {/* Recent Alerts Feed */}
+        <div className="premium-card bg-white p-6 lg:col-span-2" style={{ border: '2px solid var(--border)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', margin: 0 }}>
+              Recent Safety Alerts & SOS
+            </h2>
+            <button className="btn-ghost" style={{ padding: '6px 12px', fontSize: '12px' }}>
+              View All Alerts
+            </button>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto', padding: '0' }}>
-            {expiringVehicles.length > 0 ? (
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                <thead style={{ position: 'sticky', top: 0, background: '#FFFFFF', zIndex: 1 }}>
-                  <tr style={{ borderBottom: '2px solid #F1F5F9' }}>
-                    <th style={{ padding: '16px 20px', fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Vehicle Name</th>
-                    <th style={{ padding: '16px 20px', fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Registration No</th>
-                    <th style={{ padding: '16px 20px', fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Expiry Date</th>
-                    <th style={{ padding: '16px 20px', fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {expiringVehicles.map(v => {
-                    const exp = new Date(v.licence_expire_date);
-                    const isExpired = exp < new Date();
-                    return (
-                      <tr key={v.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                        <td style={{ padding: '16px 20px', fontSize: '14px', color: '#111827', fontWeight: 500 }}>{v.name}</td>
-                        <td style={{ padding: '16px 20px', fontSize: '14px', color: '#475569' }}>{v.plate || '-'}</td>
-                        <td style={{ padding: '16px 20px', fontSize: '14px', color: '#475569' }}>{formatLocalDate(exp)}</td>
-                        <td style={{ padding: '16px 20px' }}>
-                          <span style={{
-                            padding: '6px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: 600,
-                            background: isExpired ? '#FEE2E2' : '#FEF3C7',
-                            color: isExpired ? '#DC2626' : '#D97706'
-                          }}>
-                            {isExpired ? 'Expired' : 'Expiring Soon'}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: '300px', gap: '12px', opacity: 0.6 }}>
-                <div style={{ width: '64px', height: '64px', borderRadius: '32px', background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <AlertTriangle size={32} color="#94A3B8" />
-                </div>
-                <p style={{ fontSize: '15px', color: '#64748B', fontWeight: 500 }}>No licenses expiring within 30 days</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {MOCK_ALERTS.length === 0 ? (
+              <div style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '30px 0', fontSize: '13px', background: 'var(--bg-base)', borderRadius: '12px', border: '1px dashed var(--border)' }}>
+                No recent safety alerts or SOS events.
               </div>
+            ) : (
+              MOCK_ALERTS.map(alert => {
+                const isDanger = alert.level === 'Danger';
+                return (
+                  <div 
+                    key={alert.id}
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: '12px',
+                      border: '1px solid var(--border-light)',
+                      background: isDanger ? 'rgba(198, 40, 40, 0.03)' : 'var(--bg-base)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{
+                        width: '8px', height: '8px', borderRadius: '50%',
+                        background: isDanger ? 'var(--danger)' : 'var(--warning)'
+                      }} />
+                      <div>
+                        <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{alert.type} (Bus {alert.bus})</span>
+                        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>{alert.detail}</div>
+                      </div>
+                    </div>
+                    <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>{alert.time}</span>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>
+
+        {/* Route Performance Widget */}
+        <div className="premium-card bg-white p-6" style={{ border: '2px solid var(--border)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', fontFamily: 'var(--font-heading)' }}>
+              Route Adherence
+            </h2>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
+              Tracking compliance, delays, and student attendance on active routes.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {!summary?.routeAdherence || summary.routeAdherence.length === 0 ? (
+                <div style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '30px 0', fontSize: '13px', background: 'var(--bg-base)', borderRadius: '12px', border: '1px dashed var(--border)' }}>
+                  No active route data available.
+                </div>
+              ) : (
+                summary.routeAdherence.map((route, idx) => (
+                  <div key={idx}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                      <span style={{ fontWeight: 600 }}>{route.routeName}</span>
+                      <span style={{ color: `var(--${route.status})`, fontWeight: 700 }}>{route.adherence}% Adherence</span>
+                    </div>
+                    <div style={{ height: '6px', background: 'var(--border-light)', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ width: `${route.adherence}%`, height: '100%', background: `var(--${route.status})` }} />
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <button className="btn-primary w-full" style={{ marginTop: '24px' }}>
+            Optimize Routes <ArrowRight size={16} />
+          </button>
+        </div>
+
       </div>
     </div>
   );

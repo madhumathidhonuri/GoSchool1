@@ -2,20 +2,28 @@ import React, { useState } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
-  Briefcase,
-  FileText,
-  ClipboardList,
-  Archive,
-  Truck,
+  Building,
+  UserCheck,
   Users,
+  Bus,
+  Car,
+  BadgeIcon,
+  GraduationCap,
+  Route as RouteIcon,
+  MapPin,
+  Map,
+  Bell,
+  BarChart,
   Settings,
+  ClipboardList,
   LogOut,
-  ChevronLeft,
-  ChevronRight,
-  Cpu,
-  Navigation,
   ShieldAlert,
+  Cpu,
+  FileText,
   RefreshCw,
+  PlusCircle,
+  Shield,
+  Archive
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -25,33 +33,116 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
 
-  const navGroups = [
+  const isSuperOrDealer = user?.role === 'superadmin' || user?.role === 'dealer';
+  const isSchoolAdmin = user?.role === 'school_admin' || user?.role === 'principal';
+
+  // Super Admin / Dealer nav — platform management only
+  const superAdminNav = [
     {
-      label: '',
+      label: 'Main Menu',
       items: [
-        { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, roles: ['superadmin', 'dealer', 'customer'] },
-        { name: 'Live Tracking', path: '/tracking', icon: Navigation, roles: ['customer'] },
-        { name: 'Organisation', path: '/admin/organizations', icon: Briefcase, roles: ['superadmin', 'dealer'] },
-        { name: 'Devices', path: '/admin/devices', icon: Cpu, roles: ['superadmin', 'dealer'] },
-        { name: 'Billing', path: '/admin/billing', icon: FileText, roles: ['superadmin', 'dealer'] },
-        { name: 'Renewal Config', path: '/admin/renewal-config', icon: RefreshCw, roles: ['superadmin', 'dealer'] },
-        { name: 'Audit', path: '/admin/audit-logs', icon: ClipboardList, roles: ['superadmin', 'dealer'] },
-        { name: 'Archived Audit', path: '/admin/audit-logs?archived=true', icon: Archive, roles: ['superadmin', 'dealer'] },
-        { name: 'Vehicles', path: '/admin/vehicles', icon: Truck, roles: ['superadmin', 'dealer'] },
-        { name: 'Groups', path: '/admin/groups', icon: Users, roles: ['superadmin', 'dealer'] },
-        { name: 'Users', path: '/admin/users', icon: Users, roles: ['superadmin', 'dealer'] },
-        { name: 'Geofences & Routes', path: '/admin/geofences', icon: ShieldAlert, roles: ['customer'] },
-        { name: 'Reports', path: '/admin/reports', icon: FileText, roles: ['customer'] },
-        { name: 'Renewals', path: '/renewals', icon: RefreshCw, roles: ['customer'] },
-        { name: 'Organisation Profile', path: '/admin/profile', icon: Settings, roles: ['superadmin', 'dealer'] },
+        { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+        { name: 'Users', path: '/admin/users', icon: Users },
       ],
     },
+    {
+      label: 'Device & Platform',
+      items: [
+        { name: 'Organisation List', path: '/admin/organizations', icon: Building },
+        { name: 'Devices List', path: '/admin/devices', icon: Cpu },
+        { name: 'Onboard Device', path: '/onBoardDevice', icon: PlusCircle },
+        { name: 'Vehicles Admin', path: '/admin/vehicles', icon: Bus },
+        { name: 'Groups', path: '/admin/groups', icon: Users },
+      ]
+    },
+    {
+      label: 'Billing & Compliance',
+      items: [
+        { name: 'Billing', path: '/admin/billing', icon: FileText },
+        { name: 'Audit Logs', path: '/audit-logs', icon: ClipboardList },
+        { name: 'Archived Audit Logs', path: '/audit-logs/archived', icon: Archive },
+      ]
+    },
+    {
+      label: 'System Settings',
+      items: [
+        { name: 'Settings', path: '/settings', icon: Settings },
+      ]
+    }
   ];
+
+  // School Admin / Principal nav — school operations only
+  const schoolAdminNav = [
+    {
+      label: 'Main Menu',
+      items: [
+        { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+      ],
+    },
+    {
+      label: 'Transport & Fleet',
+      items: [
+        { name: 'Bus Management', path: '/buses', icon: Bus },
+        { name: 'Drivers', path: '/drivers', icon: Car },
+        { name: 'Bus Attendants', path: '/attendants', icon: BadgeIcon },
+        { name: 'Routes', path: '/routes', icon: RouteIcon },
+        { name: 'Bus Stops', path: '/stops', icon: MapPin },
+      ]
+    },
+    {
+      label: 'Stakeholders',
+      items: [
+        { name: 'Students', path: '/students', icon: GraduationCap },
+        { name: 'Parents', path: '/parents', icon: Users },
+      ]
+    },
+    {
+      label: 'Operations',
+      items: [
+        { name: 'Live Tracking', path: '/tracking', icon: Map },
+        { name: 'Notifications', path: '/notifications', icon: Bell },
+        { name: 'Reports', path: '/reports', icon: BarChart },
+      ]
+    },
+    {
+      label: 'System',
+      items: [
+        { name: 'Settings', path: '/settings', icon: Settings },
+        { name: 'Audit Logs', path: '/audit-logs', icon: ClipboardList },
+        { name: 'Archived Audit Logs', path: '/audit-logs/archived', icon: Archive },
+      ]
+    }
+  ];
+
+  // Default nav for other roles (customer, etc.)
+  const defaultNav = [
+    {
+      label: 'Main Menu',
+      items: [
+        { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+      ],
+    },
+    {
+      label: 'Customer Tools',
+      items: [
+        { name: 'Geofences', path: '/admin/geofences', icon: Shield },
+
+      ]
+    },
+    {
+      label: 'System Settings',
+      items: [
+        { name: 'Settings', path: '/settings', icon: Settings },
+      ]
+    }
+  ];
+
+  const navGroups = isSuperOrDealer ? superAdminNav : isSchoolAdmin ? schoolAdminNav : defaultNav;
 
   const handleRestoreAdmin = async () => {
     const res = await restoreAdmin();
     if (res.success) {
-      navigate('/admin/users');
+      navigate('/users');
     } else {
       alert(res.error || 'Failed to restore admin session');
     }
@@ -64,19 +155,16 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
 
   const initials = user?.name
     ? user.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
-    : 'U';
+    : 'A';
 
-  const roleLabel = user?.role || 'Customer';
+  const roleLabel = user?.role || 'System Administrator';
 
   return (
     <>
-      {/* Mobile Backdrop Removed for Push Effect */}
-
       <aside
         style={{
-          background: '#2E4867', // Live Color
-          borderRight: '1px solid #475569',
-          boxShadow: '4px 0 24px rgba(249,115,22,0.05)',
+          background: 'var(--sidebar-bg)', // #2B2B2B
+          borderRight: '1px solid var(--border)',
           display: 'flex',
           flexDirection: 'column',
           height: '100%',
@@ -85,33 +173,34 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
           overflow: 'hidden'
         }}
         className={`transition-all duration-300 ease-in-out ${
-          isOpen ? 'ml-0' : '-ml-[240px]'
-        } w-[240px]`}
+          isOpen ? 'ml-0' : '-ml-[260px]'
+        } w-[260px]`}
       >
-        {/* User Profile Header */}
+        {/* Profile Header */}
         <div 
-          className="p-3 md:p-6 pb-4"
+          className="p-4"
           style={{
-          borderBottom: '1px solid #475569',
+          borderBottom: '1px solid var(--border)',
           display: 'flex', flexDirection: 'column', gap: '12px',
           alignItems: collapsed ? 'center' : 'flex-start',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
-              width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0,
-              background: '#2E4867', color: 'white',
+              width: '42px', height: '42px', borderRadius: '50%', flexShrink: 0,
+              background: 'var(--primary)', color: 'white',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '14px', fontWeight: 700,
-              boxShadow: '0 4px 12px rgba(249,115,22,0.2)',
+              fontSize: '16px', fontWeight: 600,
+              fontFamily: 'var(--font-heading)',
+              boxShadow: '0 4px 12px rgba(212, 160, 23, 0.3)',
             }}>
               {initials}
             </div>
             {!collapsed && (
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-inverse)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: 'var(--font-heading)' }}>
                   {user?.name || 'Administrator'}
                 </div>
-                <div style={{ fontSize: '11px', color: '#f1f5f9', textTransform: 'capitalize' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'capitalize' }}>
                   {roleLabel}
                 </div>
               </div>
@@ -119,86 +208,46 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
           </div>
         </div>
 
-        {/* Expand Button (collapsed state) Removed */}
-
         {/* Navigation */}
         <nav style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '16px 12px' }}>
           {navGroups.map((group) => {
-            const visibleItems = group.items.filter(item => item.roles.includes(user?.role) || !user?.role);
-            if (visibleItems.length === 0) return null;
             return (
-              <div key={group.label || 'top'} style={{ marginBottom: '16px' }}>
-                {!collapsed && group.label && (
+              <div key={group.label} style={{ marginBottom: '20px' }}>
+                {!collapsed && (
                   <div 
-                    className="text-[9px] md:text-[11px] px-2 pb-1 md:px-3 md:pb-2"
                     style={{
-                    fontWeight: 700, letterSpacing: '0.12em',
-                    textTransform: 'uppercase', color: '#99f6e4',
+                    fontSize: '10px',
+                    fontWeight: 700, 
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase', 
+                    color: 'var(--text-secondary)',
+                    padding: '0 12px 8px 12px',
+                    fontFamily: 'var(--font-sans)'
                   }}>
                     {group.label}
                   </div>
                 )}
-                {collapsed && group.label && <div style={{ height: '12px' }} />}
-                {visibleItems.map((item) => {
+                {collapsed && <div style={{ height: '12px' }} />}
+                {group.items.map((item) => {
                   const Icon = item.icon;
-                  const [itemPathBase, itemSearch] = item.path.split('?');
-                  let customIsActive = false;
-
-                  if (itemSearch) {
-                    customIsActive = location.pathname === itemPathBase && location.search.includes(itemSearch);
-                  } else if (item.path === '/admin/audit-logs') {
-                    customIsActive = location.pathname === item.path && !location.search.includes('archived=true');
-                  } else {
-                    customIsActive = location.pathname === item.path || (item.path !== '/dashboard' && location.pathname.startsWith(item.path + '/'));
-                  }
+                  const isActive = location.pathname === item.path || (item.path !== '/dashboard' && location.pathname.startsWith(item.path + '/'));
 
                   return (
                     <NavLink
                       key={item.path}
                       to={item.path}
                       onClick={() => toggleMobileSidebar && toggleMobileSidebar(false)}
-                      className="text-[12px] md:text-[14px] px-2 py-1.5 md:px-3 md:py-2.5 mb-0.5 md:mb-1 gap-2 md:gap-3 rounded-[6px] md:rounded-[10px]"
-                      style={() => ({
-                        display: 'flex',
-                        alignItems: 'center',
-                        fontWeight: customIsActive ? 600 : 500,
-                        color: customIsActive ? '#ffffff' : '#ccfbf1',
-                        textDecoration: 'none',
-                        justifyContent: collapsed ? 'center' : 'flex-start',
-                        background: customIsActive ? '#475569' : 'transparent',
-                        transition: 'all 0.2s ease',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        position: 'relative'
-                      })}
-                      onMouseEnter={e => {
-                        if (!e.currentTarget.style.background.includes('172a45')) {
-                          e.currentTarget.style.color = '#ffffff';
-                          e.currentTarget.style.background = '#475569';
-                        }
-                      }}
-                      onMouseLeave={e => {
-                        if (!e.currentTarget.style.background.includes('172a45')) {
-                          e.currentTarget.style.color = customIsActive ? '#ffffff' : '#ccfbf1';
-                          e.currentTarget.style.background = customIsActive ? '#475569' : 'transparent';
-                        }
+                      className={`nav-item ${isActive ? 'active' : ''}`}
+                      style={{
+                        background: isActive ? 'var(--primary)' : 'transparent',
+                        color: isActive ? 'var(--text-primary)' : 'var(--text-inverse)',
                       }}
                     >
-                      {() => (
-                        <>
-                          {customIsActive && !collapsed && (
-                            <div style={{
-                              position: 'absolute', left: 0, top: '20%', bottom: '20%', width: '4px',
-                              background: '#ffffff', borderRadius: '0 4px 4px 0'
-                            }} />
-                          )}
-                          <div className="w-[16px] md:w-[18px] flex items-center justify-center shrink-0">
-                            <Icon className="w-full h-full" />
-                          </div>
-                          {!collapsed && (
-                            <span style={{ flex: 1 }}>{item.name}</span>
-                          )}
-                        </>
+                      <div className="w-[20px] flex items-center justify-center shrink-0">
+                        <Icon className="w-full h-full" style={{ color: isActive ? 'var(--text-primary)' : 'var(--primary)' }} />
+                      </div>
+                      {!collapsed && (
+                        <span style={{ flex: 1, fontWeight: isActive ? 600 : 500 }}>{item.name}</span>
                       )}
                     </NavLink>
                   );
@@ -208,36 +257,24 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
           })}
         </nav>
 
+        {/* Bottom Actions */}
         <div style={{
           padding: '16px 12px',
-          borderTop: '1px solid #475569',
+          borderTop: '1px solid var(--border)',
           flexShrink: 0,
         }}>
           {hasAdminSession && (
             <button
               onClick={handleRestoreAdmin}
-              className="text-[12px] md:text-[14px] px-2 py-1.5 md:px-3 md:py-2.5 mb-1 md:mb-2 gap-2 md:gap-3 rounded-[6px] md:rounded-[10px]"
+              className="nav-item w-full"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                width: '100%',
-                background: '#475569',
+                background: 'rgba(212, 160, 23, 0.1)',
                 border: 'none',
-                color: '#ffffff',
-                cursor: 'pointer',
-                justifyContent: collapsed ? 'center' : 'flex-start',
+                color: 'var(--primary)',
                 fontWeight: 600,
-                transition: 'all 0.2s',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = '#64748b';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = '#475569';
               }}
             >
-              <div className="w-[16px] md:w-[18px] flex items-center justify-center shrink-0">
+              <div className="w-[20px] flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-full h-full" />
               </div>
               {!collapsed && <span>Return to Admin</span>}
@@ -245,23 +282,15 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
           )}
           <button
             onClick={handleLogout}
-            className="text-[12px] md:text-[14px] px-2 py-1.5 md:px-3 md:py-2.5 gap-2 md:gap-3 rounded-[6px] md:rounded-[10px]"
+            className="nav-item w-full"
             style={{
-              display: 'flex', alignItems: 'center',
-              width: '100%',
               background: 'transparent',
               border: 'none',
-              color: '#f1f5f9',
-              cursor: 'pointer',
-              justifyContent: collapsed ? 'center' : 'flex-start',
-              fontWeight: 600,
-              transition: 'all 0.2s',
+              color: 'var(--text-inverse)',
             }}
-            onMouseEnter={e => { e.currentTarget.style.background = '#ea580c'; e.currentTarget.style.color = '#ffffff'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#f1f5f9'; }}
           >
-            <div className="w-[16px] md:w-[18px] flex items-center justify-center shrink-0">
-              <LogOut className="w-full h-full" />
+            <div className="w-[20px] flex items-center justify-center shrink-0">
+              <LogOut className="w-full h-full" style={{ color: 'var(--text-secondary)' }} />
             </div>
             {!collapsed && <span>Logout</span>}
           </button>

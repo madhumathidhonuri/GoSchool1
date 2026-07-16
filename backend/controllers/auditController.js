@@ -171,6 +171,156 @@ const AuditController = {
       next(err);
     }
   },
+
+  /**
+   * GET /api/audit/archived
+   * Query archived audit logs
+   */
+  async getArchivedLogs(req, res, next) {
+    try {
+      const {
+        auditType,
+        entityType,
+        action,
+        startDate,
+        endDate,
+        search,
+        page = 1,
+        limit = 50,
+      } = req.query;
+
+      const offset = (parseInt(page) - 1) * parseInt(limit);
+      const conditions = [];
+      const params = [];
+      let paramIndex = 1;
+
+      // Superadmin sees all; dealers see their org and child orgs
+      if (req.user.role !== 'superadmin') {
+        conditions.push(`(org_id = $${paramIndex} OR org_id IN (SELECT id FROM organizations WHERE parent_id = $${paramIndex}))`);
+        params.push(req.user.orgId);
+        paramIndex++;
+      }
+
+      if (auditType && auditType !== 'all') {
+        conditions.push(`audit_type = $${paramIndex++}`);
+        params.push(auditType);
+      }
+
+      if (entityType && entityType !== 'all') {
+        conditions.push(`entity_type = $${paramIndex++}`);
+        params.push(entityType);
+      }
+
+      if (action && action !== 'all') {
+        conditions.push(`action = $${paramIndex++}`);
+        params.push(action);
+      }
+
+      if (startDate) {
+        conditions.push(`created_at >= $${paramIndex++}`);
+        params.push(new Date(startDate));
+      }
+
+      if (endDate) {
+        let end = new Date(endDate);
+        if (endDate.length === 10) {
+          end = new Date(endDate + 'T23:59:59.999Z');
+        }
+        conditions.push(`created_at <= $${paramIndex++}`);
+        params.push(end);
+      }
+
+      if (search) {
+        conditions.push(
+          `(entity_name ILIKE $${paramIndex} OR performed_by_name ILIKE $${paramIndex} OR performed_by_email ILIKE $${paramIndex} OR action ILIKE $${paramIndex})`
+        );
+        params.push(`%${search}%`);
+        paramIndex++;
+      }
+
+      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+      // Count query
+      const countResult = await db.query(
+        `SELECT COUNT(*) FROM archived_audit_logs ${whereClause}`,
+        params
+      );
+      const total = parseInt(countResult.rows[0].count);
+
+      // Data query
+      const dataResult = await db.query(
+        `SELECT * FROM archived_audit_logs ${whereClause}
+         ORDER BY archived_at DESC
+         LIMIT $${paramIndex++} OFFSET $${paramIndex++}`,
+        [...params, parseInt(limit), offset]
+      );
+
+      res.status(200).json({
+        success: true,
+        data: dataResult.rows,
+        pagination: {
+          total,
+          page: parseInt(page),
+          limit: parseInt(limit),
+          totalPages: Math.ceil(total / parseInt(limit)),
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  /**
+   * POST /api/audit/archive
+   * Manually trigger archiving of logs older than today
+   */
+  async archiveLogs(req, res, next) {
+    try {
+      const archivedCount = await AuditController.performArchival();
+      res.status(200).json({ success: true, message: `Archived ${archivedCount} logs.`, data: { count: archivedCount } });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  /**
+   * performArchival
+   * Archives logs older than the beginning of today
+   */
+  async performArchival() {
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const query = `
+        WITH moved AS (
+          DELETE FROM audit_logs
+          WHERE created_at < CURRENT_DATE
+          RETURNING *
+        )
+        INSERT INTO archived_audit_logs (
+          id, old_data, new_data, performed_by_id, org_id, group_id, vehicle_id, created_at,
+          vehicle_name, performed_by_name, performed_by_email, performed_by_role, device_id,
+          org_name, ip_address, audit_type, entity_type, entity_id, entity_name, action, group_name, user_agent
+        )
+        SELECT 
+          id, old_data, new_data, performed_by_id, org_id, group_id, vehicle_id, created_at,
+          vehicle_name, performed_by_name, performed_by_email, performed_by_role, device_id,
+          org_name, ip_address, audit_type, entity_type, entity_id, entity_name, action, group_name, user_agent
+        FROM moved
+        RETURNING id;
+      `;
+      const result = await client.query(query);
+      await client.query('COMMIT');
+      console.log(`[AUDIT] Archived ${result.rowCount} old audit logs.`);
+      return result.rowCount;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('[AUDIT] Failed to archive logs:', err.message);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
 };
 
 module.exports = AuditController;

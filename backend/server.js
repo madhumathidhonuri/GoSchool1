@@ -21,9 +21,15 @@ const authRoutes = require('./routes/authRoutes');
 const vehicleRoutes = require('./routes/vehicleRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const auditRoutes = require('./routes/auditRoutes');
+const settingsRoutes = require('./routes/settingsRoutes');
 const reportRoutes = require('./modules/reports/routes/reportRoutes');
 const profileRoutes = require('./modules/profile/routes/profileRoutes');
-const billingRoutes = require('./routes/billingRoutes');
+const uploadRoutes = require('./routes/uploadRoutes');
+
+const schoolRoutes = require('./routes/schoolRoutes');
+const driverRoutes = require('./routes/driverRoutes');
+const studentRoutes = require('./routes/studentRoutes');
+const routeStopRoutes = require('./routes/routeStopRoutes');
 const path = require('path');
 
 // Import middleware
@@ -128,9 +134,15 @@ app.use('/api/auth', authRoutes);
 app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/audit', auditRoutes);
+app.use('/api/settings', settingsRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/profile', profileRoutes);
-app.use('/api/billing', billingRoutes);
+
+app.use('/api/schools', schoolRoutes);
+app.use('/api/drivers-attendants', driverRoutes);
+app.use('/api/students-parents', studentRoutes);
+app.use('/api/routes-stops', routeStopRoutes);
+app.use('/api/upload', uploadRoutes);
 
 // Mount Static File Serving for Uploads
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
@@ -184,7 +196,7 @@ async function bootstrap() {
       console.log(`  FUELTRACKS BACKEND API`);
       console.log(`  Listening on port ${env.API_PORT}`);
       console.log(`  Environment: ${env.NODE_ENV}`);
-      console.log(`  PostgreSQL: ${env.DB_HOST}:${env.DB_PORT}`);
+      console.log(`  PostgreSQL: ${env.DB_HOST}:${env.DB_PORT}/${env.DB_NAME}`);
       console.log(`  Redis Cache: ${env.REDIS_HOST}:${env.REDIS_PORT}`);
       console.log(`  Rate limiting: enabled`);
       console.log('============================================================');
@@ -213,6 +225,17 @@ async function bootstrap() {
         console.error('[CRON] Offline checker error:', err.message);
       }
     }, 60000); // Run every 60 seconds
+
+    // 5. Start Daily Audit Log Archival
+    setInterval(async () => {
+      try {
+        const AuditController = require('./controllers/auditController');
+        await AuditController.performArchival();
+      } catch (err) {
+        console.error('[CRON] Audit Archival error:', err.message);
+      }
+    }, 24 * 60 * 60 * 1000); // Run every 24 hours
+
 
   } catch (err) {
     console.error('[BOOT] Bootstrap failed:', err);

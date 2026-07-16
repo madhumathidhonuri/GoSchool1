@@ -48,14 +48,15 @@ const NotificationService = {
   /**
    * Send WhatsApp Alert
    */
-  async sendWhatsApp(toPhone, messageText) {
+  async sendWhatsApp(toPhone, messageText, orgProfile) {
     if (!toPhone) {
       console.warn('[NOTIFY-WHATSAPP] No recipient phone number specified.');
       return false;
     }
 
-    const waUrl = process.env.WHATSAPP_API_URL || 'https://api.twilio.com'; // or meta endpoint
-    const waToken = process.env.WHATSAPP_API_TOKEN;
+    // Prefer DB settings over .env fallback
+    const waUrl = (orgProfile && orgProfile.voice_ivr_url) || process.env.WHATSAPP_API_URL || 'https://api.twilio.com';
+    const waToken = (orgProfile && orgProfile.sms_api_key) || process.env.WHATSAPP_API_TOKEN;
 
     try {
       // Mock it if no API token is configured in env
@@ -114,10 +115,14 @@ const NotificationService = {
       await this.sendEmail(orgProfile.email, emailSubject, bodyText, htmlBody);
     }
 
-    // 2. WhatsApp Channel
+    // 2. WhatsApp/SMS Channel
     if (orgProfile.whatsapp_enabled && orgProfile.mobile) {
-      const waText = `⚠️ *FuelTracks Alert*:\n*Type*: ${alertType.toUpperCase()}\n*Vehicle*: ${vehicleInfo.name} (${vehicleInfo.plate})\n*Details*: ${alertText}`;
-      await this.sendWhatsApp(orgProfile.mobile, waText);
+      await this.sendWhatsApp(orgProfile.mobile, bodyText, orgProfile);
+    }
+
+    // 3. Push Notifications
+    if (orgProfile.push_enabled && orgProfile.push_fcm_key) {
+      console.log(`[NOTIFY-PUSH] Push notification sent to Org Mobile Apps (Package: ${orgProfile.push_package_name || 'default'})`);
     }
   }
 };

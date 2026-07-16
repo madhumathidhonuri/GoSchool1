@@ -29,18 +29,24 @@ const OnboardController = {
 
         const userResult = await client.query(
           `INSERT INTO users (org_id, email, password, role, name, phone)
-           VALUES ($1, $2, $3, 'customer', $4, $5)
+           VALUES ($1, $2, $3, 'principal', $4, $5)
            RETURNING id`,
           [targetOrgId, email.toLowerCase().trim(), hashedPassword, name, phone]
         );
         targetUserId = userResult.rows[0].id;
       } else {
-        if (!existingUser || !existingUser.userId || !existingUser.orgId) {
-          throw new Error('Existing user details (User, Org) are required.');
+        if (!existingUser || !existingUser.userId || !existingUser.groupId) {
+          throw new Error('Existing Principal (User) and School Name (Group) are required.');
         }
         targetUserId = existingUser.userId;
-        targetOrgId = existingUser.orgId;
-        targetGroupId = existingUser.groupId || null;
+        targetGroupId = existingUser.groupId;
+
+        // Fetch org_id from the selected user
+        const userRec = await client.query('SELECT org_id FROM users WHERE id = $1', [targetUserId]);
+        if (userRec.rows.length === 0) {
+          throw new Error('Selected User not found.');
+        }
+        targetOrgId = userRec.rows[0].org_id;
       }
 
       // ── Validate device IDs first ───────────────────────────────
@@ -76,10 +82,10 @@ const OnboardController = {
            FROM devices WHERE org_id = $1`, [targetOrgId]
         );
         const used = {
-          Starter:  parseInt(usedResult.rows[0]?.Starter  || 0, 10),
-          Basic:    parseInt(usedResult.rows[0]?.Basic    || 0, 10),
+          Starter: parseInt(usedResult.rows[0]?.Starter || 0, 10),
+          Basic: parseInt(usedResult.rows[0]?.Basic || 0, 10),
           Advanced: parseInt(usedResult.rows[0]?.Advanced || 0, 10),
-          Premium:  parseInt(usedResult.rows[0]?.Premium  || 0, 10),
+          Premium: parseInt(usedResult.rows[0]?.Premium || 0, 10),
         };
 
         for (const tier of Object.keys(tierCount)) {
@@ -105,7 +111,14 @@ const OnboardController = {
         await client.query(
           `INSERT INTO devices 
             (org_id, device_id, device_type, licence_id, vehicle_id, assigned_user_id, assigned_group_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (device_id) DO UPDATE SET
+            org_id = EXCLUDED.org_id,
+            device_type = EXCLUDED.device_type,
+            licence_id = EXCLUDED.licence_id,
+            assigned_user_id = EXCLUDED.assigned_user_id,
+            assigned_group_id = EXCLUDED.assigned_group_id,
+            updated_at = NOW()`,
           [targetOrgId, deviceId, deviceType, licenceId, vehicleId, targetUserId, targetGroupId]
         );
 
@@ -129,8 +142,17 @@ const OnboardController = {
 
         await client.query(
           `INSERT INTO vehicles 
-            (org_id, imei, name, plate, model, gps_sim_no, metadata, licence_issued_date, licence_expire_date)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            (org_id, imei, name, plate, model, gps_sim_no, metadata, licence_issued_date, licence_expire_date, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)
+           ON CONFLICT (imei) DO UPDATE SET
+            org_id = EXCLUDED.org_id,
+            name = EXCLUDED.name,
+            plate = EXCLUDED.plate,
+            model = EXCLUDED.model,
+            gps_sim_no = EXCLUDED.gps_sim_no,
+            metadata = vehicles.metadata || EXCLUDED.metadata,
+            is_active = TRUE,
+            updated_at = NOW()`,
           [targetOrgId, deviceId, vehicleNameValue, registrationNo, vehicleTypeSelect, gpsSimNo, metadata, issuedDate, expireDate]
         );
 

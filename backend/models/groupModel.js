@@ -6,6 +6,17 @@ const db = require('../config/db');
 
 const GroupModel = {
   /**
+   * Check if group belongs to organization
+   */
+  async belongsToOrg(groupId, orgId) {
+    const result = await db.query(
+      'SELECT id FROM groups WHERE id = $1 AND org_id = $2',
+      [groupId, orgId]
+    );
+    return result.rows.length > 0;
+  },
+
+  /**
    * Find group by ID
    */
   async findById(groupId) {
