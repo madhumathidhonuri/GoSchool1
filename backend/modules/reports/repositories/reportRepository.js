@@ -242,6 +242,163 @@ class ReportRepository {
     const res = await db.query(query, [orgId, startDate, endDate]);
     return res.rows;
   }
+
+  /**
+   * Student Attendance Report
+   */
+  async getStudentAttendance(filters, startDate, endDate) {
+    let query = `
+      SELECT 
+          l.swipe_time,
+          l.swipe_type,
+          l.status,
+          s.name as student_name,
+          s.admission_number,
+          v.name as vehicle_name,
+          g.name as stop_name,
+          l.lat,
+          l.lng
+      FROM student_boarding_logs l
+      JOIN students s ON l.student_id = s.id
+      JOIN vehicles v ON l.vehicle_id = v.id
+      LEFT JOIN geofences g ON l.stop_id = g.id
+      WHERE l.swipe_time BETWEEN $1 AND $2
+    `;
+    const params = [startDate, endDate];
+    
+    if (filters.orgId) {
+      params.push(filters.orgId);
+      query += ` AND s.org_id = $${params.length}`;
+    }
+    
+    if (filters.vehicleId) {
+      params.push(filters.vehicleId);
+      query += ` AND l.vehicle_id = $${params.length}`;
+    }
+
+    query += ` ORDER BY l.swipe_time DESC`;
+
+    const res = await db.query(query, params);
+    return res.rows;
+  }
+
+  /**
+   * Late Arrival Report
+   */
+  async getLateArrivals(filters, startDate, endDate, thresholdTime = '08:30:00') {
+    let query = `
+      SELECT 
+          t.id as trip_id,
+          t.trip_type,
+          t.status,
+          t.scheduled_date,
+          t.started_at,
+          t.ended_at,
+          v.name as vehicle_name,
+          v.plate as vehicle_plate,
+          r.name as route_name
+      FROM bus_trips t
+      JOIN vehicles v ON t.vehicle_id = v.id
+      LEFT JOIN routes r ON t.route_id = r.id
+      WHERE t.trip_type = 'pickup' 
+        AND t.scheduled_date BETWEEN $1::date AND $2::date
+        AND t.ended_at::time > $3::time
+    `;
+    const params = [startDate, endDate, thresholdTime];
+    
+    if (filters.orgId) {
+      params.push(filters.orgId);
+      query += ` AND v.org_id = $${params.length}`;
+    }
+    
+    if (filters.vehicleId) {
+      params.push(filters.vehicleId);
+      query += ` AND t.vehicle_id = $${params.length}`;
+    }
+
+    query += ` ORDER BY t.ended_at DESC`;
+
+    const res = await db.query(query, params);
+    return res.rows;
+  }
+
+  /**
+   * Student No-Show Report
+   */
+  async getStudentNoShows(filters, startDate, endDate) {
+    let query = `
+      SELECT 
+          s.id as student_id,
+          s.name as student_name,
+          s.admission_number,
+          s.parent_phone,
+          v.name as assigned_vehicle,
+          r.name as assigned_route
+      FROM students s
+      LEFT JOIN vehicles v ON s.assigned_vehicle_id = v.id
+      LEFT JOIN routes r ON s.assigned_route_id = r.id
+      WHERE s.assigned_vehicle_id IS NOT NULL
+        AND NOT EXISTS (
+            SELECT 1 FROM student_boarding_logs l 
+            WHERE l.student_id = s.id 
+              AND l.swipe_time BETWEEN $1 AND $2
+              AND l.swipe_type = 'board'
+        )
+    `;
+    const params = [startDate, endDate];
+
+    if (filters.orgId) {
+      params.push(filters.orgId);
+      query += ` AND s.org_id = $${params.length}`;
+    }
+    
+    if (filters.vehicleId) {
+      params.push(filters.vehicleId);
+      query += ` AND s.assigned_vehicle_id = $${params.length}`;
+    }
+
+    query += ` ORDER BY s.name ASC`;
+
+    const res = await db.query(query, params);
+    return res.rows;
+  }
+
+  /**
+   * SOS & Emergency Incident Report
+   */
+  async getSosAlerts(filters, startDate, endDate) {
+    let query = `
+      SELECT 
+          a.id,
+          a.alert_type,
+          a.alert_text,
+          a.lat,
+          a.lng,
+          a.device_time,
+          v.name as vehicle_name,
+          v.plate as vehicle_plate
+      FROM alerts a
+      JOIN vehicles v ON a.vehicle_id = v.id
+      WHERE a.alert_type IN ('sos', 'emergency', 'panic')
+        AND a.device_time BETWEEN $1 AND $2
+    `;
+    const params = [startDate, endDate];
+    
+    if (filters.orgId) {
+      params.push(filters.orgId);
+      query += ` AND v.org_id = $${params.length}`;
+    }
+    
+    if (filters.vehicleId) {
+      params.push(filters.vehicleId);
+      query += ` AND a.vehicle_id = $${params.length}`;
+    }
+
+    query += ` ORDER BY a.device_time DESC`;
+
+    const res = await db.query(query, params);
+    return res.rows;
+  }
 }
 
 module.exports = new ReportRepository();

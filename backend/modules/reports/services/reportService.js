@@ -310,6 +310,26 @@ class ReportService {
       ignitionEvents: 0 // Simplified
     };
   }
+
+  async getStudentAttendanceReport(filters, startDate, endDate) {
+    const data = await reportRepository.getStudentAttendance(filters, startDate, endDate);
+    return data;
+  }
+
+  async getLateArrivalsReport(filters, startDate, endDate, thresholdTime) {
+    const data = await reportRepository.getLateArrivals(filters, startDate, endDate, thresholdTime);
+    return data;
+  }
+
+  async getStudentNoShowsReport(filters, startDate, endDate) {
+    const data = await reportRepository.getStudentNoShows(filters, startDate, endDate);
+    return data;
+  }
+
+  async getSosAlertsReport(filters, startDate, endDate) {
+    const data = await reportRepository.getSosAlerts(filters, startDate, endDate);
+    return data;
+  }
 }
 
 module.exports = new ReportService();

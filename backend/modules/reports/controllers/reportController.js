@@ -129,10 +129,55 @@ class ReportController {
     }
   }
 
+  async getStudentAttendanceReport(req, res, next) {
+    try {
+      const { start, end } = this.parseDates(req);
+      const filters = this.enrichFilters(req);
+      const data = await reportService.getStudentAttendanceReport(filters, start, end);
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async getDashboardStats(req, res, next) {
     try {
       const orgId = req.user?.role === 'superadmin' ? req.query.orgId : req.user?.org_id;
       const data = await reportService.getDashboardStats(orgId);
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getLateArrivalsReport(req, res, next) {
+    try {
+      const { start, end } = this.parseDates(req);
+      const filters = this.enrichFilters(req);
+      const thresholdTime = req.query.thresholdTime || '08:30:00';
+      const data = await reportService.getLateArrivalsReport(filters, start, end, thresholdTime);
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getStudentNoShowsReport(req, res, next) {
+    try {
+      const { start, end } = this.parseDates(req);
+      const filters = this.enrichFilters(req);
+      const data = await reportService.getStudentNoShowsReport(filters, start, end);
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getSosAlertsReport(req, res, next) {
+    try {
+      const { start, end } = this.parseDates(req);
+      const filters = this.enrichFilters(req);
+      const data = await reportService.getSosAlertsReport(filters, start, end);
       res.json({ success: true, data });
     } catch (err) {
       next(err);

@@ -36,6 +36,19 @@ import StopsPage from './pages/stops/StopsPage';
 import AddStopPage from './pages/stops/AddStopPage';
 import NotificationsPage from './pages/notifications/NotificationsPage';
 import ReportsPage from './pages/reports/ReportsPage';
+import StudentAttendanceReportPage from './pages/reports/StudentAttendanceReportPage';
+import TripReportPage from './pages/reports/TripReportPage';
+import DailyDistanceReportPage from './pages/reports/DailyDistanceReportPage';
+import VehicleActivityReportPage from './pages/reports/VehicleActivityReportPage';
+import RouteHistoryReportPage from './pages/reports/RouteHistoryReportPage';
+import IgnitionReportPage from './pages/reports/IgnitionReportPage';
+import OverspeedingReportPage from './pages/reports/OverspeedingReportPage';
+import StoppageReportPage from './pages/reports/StoppageReportPage';
+import ConsolidatedReportPage from './pages/reports/ConsolidatedReportPage';
+import IndividualReportPage from './pages/reports/IndividualReportPage';
+import LateArrivalReportPage from './pages/reports/LateArrivalReportPage';
+import StudentNoShowReportPage from './pages/reports/StudentNoShowReportPage';
+import SosIncidentReportPage from './pages/reports/SosIncidentReportPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import AuditLogsAdminPage from './pages/admin/AuditLogsAdminPage';
 // Original Admin Pages (Restored)
@@ -111,6 +124,20 @@ function App() {
               <Route path="stops/edit/:id" element={<AddStopPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="reports" element={<ReportsPage />} />
+              <Route path="reports/stoppages" element={<StoppageReportPage />} />
+              <Route path="reports/student-attendance" element={<ProtectedRoute><StudentAttendanceReportPage /></ProtectedRoute>} />
+              <Route path="reports/late-arrivals" element={<ProtectedRoute><LateArrivalReportPage /></ProtectedRoute>} />
+              <Route path="reports/no-shows" element={<ProtectedRoute><StudentNoShowReportPage /></ProtectedRoute>} />
+              <Route path="reports/sos-alerts" element={<ProtectedRoute><SosIncidentReportPage /></ProtectedRoute>} />
+              <Route path="reports/trip" element={<TripReportPage />} />
+              <Route path="reports/distance" element={<DailyDistanceReportPage />} />
+              <Route path="reports/activity" element={<VehicleActivityReportPage />} />
+              <Route path="reports/route-history" element={<RouteHistoryReportPage />} />
+              <Route path="reports/ignition" element={<IgnitionReportPage />} />
+              <Route path="reports/overspeeding" element={<OverspeedingReportPage />} />
+              <Route path="reports/stoppages" element={<StoppageReportPage />} />
+              <Route path="reports/consolidated" element={<ConsolidatedReportPage />} />
+              <Route path="reports/individual" element={<IndividualReportPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="audit-logs" element={<AuditLogsAdminPage />} />
               <Route path="audit-logs/archived" element={<AuditLogsAdminPage />} />

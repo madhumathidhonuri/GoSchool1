@@ -15,6 +15,10 @@ router.get('/overspeeding', (req, res, next) => reportController.getOverspeeding
 router.get('/stoppages', (req, res, next) => reportController.getStoppagesReport(req, res, next));
 router.get('/consolidated', (req, res, next) => reportController.getConsolidatedReport(req, res, next));
 router.get('/individual', (req, res, next) => reportController.getIndividualReport(req, res, next));
+router.get('/student-attendance', (req, res, next) => reportController.getStudentAttendanceReport(req, res, next));
 router.get('/dashboard', (req, res, next) => reportController.getDashboardStats(req, res, next));
+router.get('/late-arrivals', (req, res, next) => reportController.getLateArrivalsReport(req, res, next));
+router.get('/no-shows', (req, res, next) => reportController.getStudentNoShowsReport(req, res, next));
+router.get('/sos-alerts', (req, res, next) => reportController.getSosAlertsReport(req, res, next));
 
 module.exports = router;
