@@ -45,6 +45,17 @@ const RoutesPage = () => {
     return nameMatch || schoolMatch;
   });
 
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this route?')) return;
+    try {
+      await axiosInstance.delete(`/api/routes-stops/routes/${id}`);
+      setRoutes(routes.filter(r => r.id !== id));
+    } catch (err) {
+      console.error("Error deleting route:", err);
+      alert(err.response?.data?.message || 'Failed to delete route');
+    }
+  };
+
   return (
     <div className="animate-slide-up">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
@@ -155,6 +166,7 @@ const RoutesPage = () => {
                         <Edit2 size={18} />
                       </button>
                       <button 
+                        onClick={() => handleDelete(route.id)}
                         className="btn-ghost" 
                         style={{ padding: '6px', color: 'var(--error)' }}
                         title="Delete Route"
