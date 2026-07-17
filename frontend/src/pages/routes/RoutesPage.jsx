@@ -39,6 +39,17 @@ const RoutesPage = () => {
       .finally(() => setLoading(false));
   }, []);
 
+  const deleteRoute = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete route "${name}"? This cannot be undone.`)) return;
+    try {
+      await axiosInstance.delete(`/api/routes-stops/routes/${id}`);
+      setRoutes(prev => prev.filter(r => r.id !== id));
+    } catch (err) {
+      console.error('Delete route failed', err);
+      alert(err.response?.data?.error || 'Failed to delete route.');
+    }
+  };
+
   const filteredRoutes = routes.filter(r => {
     const nameMatch = r.name?.toLowerCase().includes(searchTerm.toLowerCase()) || false;
     const schoolMatch = r.school?.toLowerCase().includes(searchTerm.toLowerCase()) || false;
@@ -170,6 +181,7 @@ const RoutesPage = () => {
                         className="btn-ghost" 
                         style={{ padding: '6px', color: 'var(--error)' }}
                         title="Delete Route"
+                        onClick={() => deleteRoute(route.id, route.name)}
                       >
                         <Trash2 size={18} />
                       </button>

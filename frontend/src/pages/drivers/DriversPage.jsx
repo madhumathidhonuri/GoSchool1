@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Filter, Download, User, Edit2 } from 'lucide-react';
+import { Search, Plus, Filter, Download, User, Edit2, Trash2 } from 'lucide-react';
 import axiosInstance from '../../api/axios';
 
 const DriversPage = () => {
@@ -9,7 +9,8 @@ const DriversPage = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
+  const fetchDrivers = () => {
+    setLoading(true);
     axiosInstance.get('/api/drivers-attendants/drivers')
       .then(res => {
         if (res.data && res.data.success) {
@@ -28,7 +29,19 @@ const DriversPage = () => {
       })
       .catch(err => console.error("Error fetching drivers:", err))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { fetchDrivers(); }, []);
+
+  const deleteDriver = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete driver "${name}"?`)) return;
+    try {
+      await axiosInstance.delete(`/api/drivers-attendants/drivers/${id}`);
+      setDrivers(prev => prev.filter(d => d.id !== id));
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to delete driver.');
+    }
+  };
 
   const filteredDrivers = drivers.filter(d => {
     const nameMatch = d.name?.toLowerCase().includes(searchTerm.toLowerCase()) || false;
@@ -129,6 +142,13 @@ const DriversPage = () => {
                       title="Edit Driver"
                     >
                       <Edit2 size={18} />
+                    </button>
+                    <button
+                      onClick={() => deleteDriver(driver.id, driver.name)}
+                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#ef4444', padding: '4px' }}
+                      title="Delete Driver"
+                    >
+                      <Trash2 size={18} />
                     </button>
                   </td>
                 </tr>

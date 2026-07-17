@@ -20,7 +20,7 @@ const pool = new Pool({
 
 async function runMigrations() {
   console.log(`[DB-MIGRATE] Connecting to database: "${process.env.DB_NAME || 'fueltracks1'}"...`);
-  
+
   let client;
   try {
     client = await pool.connect();
@@ -54,7 +54,7 @@ async function runMigrations() {
     for (const migration of migrations) {
       const filePath = path.join(__dirname, '..', 'database', migration.file);
       console.log(`[DB-MIGRATE] Reading ${migration.name} from: ${filePath}`);
-      
+
       if (!fs.existsSync(filePath)) {
         throw new Error(`Migration file not found at ${filePath}`);
       }

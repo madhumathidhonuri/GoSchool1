@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Save, Upload, User, GraduationCap, Users, Bus, HeartPulse, CreditCard, FileText } from 'lucide-react';
 import axiosInstance from '../../api/axios';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 const STEPS = [
   { id: 1, name: 'Personal', icon: <User size={18} /> },
@@ -14,6 +14,7 @@ const STEPS = [
 ];
 
 const AddStudentPage = () => {
+  const { id } = useParams();
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -47,7 +48,18 @@ const AddStudentPage = () => {
       if (rouRes.data.success) setRoutes(rouRes.data.data);
       if (vehRes.data.success) setVehicles(vehRes.data.data);
     }).catch(err => console.error(err));
-  }, []);
+
+    if (id) {
+      axiosInstance.get(`/api/students-parents/students/${id}`)
+        .then(res => {
+          if (res.data.success) {
+            const s = res.data.data;
+            setFormData(prev => ({ ...prev, ...s, admission_date: s.admission_date ? s.admission_date.substring(0, 10) : '', date_of_birth: s.date_of_birth ? s.date_of_birth.substring(0, 10) : '' }));
+          }
+        })
+        .catch(err => console.error("Failed to fetch student", err));
+    }
+  }, [id]);
 
   useEffect(() => {
     if (formData.assigned_route_id) {
@@ -105,8 +117,13 @@ const AddStudentPage = () => {
       const payload = { ...formData };
       if (!payload.parent_name) payload.parent_name = payload.father_name || payload.mother_name || payload.guardian_name;
       
-      await axiosInstance.post('/api/students-parents/students', payload);
-      alert('Student registered successfully!');
+      if (id) {
+        await axiosInstance.put(`/api/students-parents/students/${id}`, payload);
+        alert('Student updated successfully!');
+      } else {
+        await axiosInstance.post('/api/students-parents/students', payload);
+        alert('Student registered successfully!');
+      }
       navigate('/students');
     } catch (err) {
       console.error(err);
@@ -261,8 +278,8 @@ const AddStudentPage = () => {
           <ArrowLeft size={20} />
         </button>
         <div>
-          <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Register New Student</h1>
-          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Complete the multi-step form to enroll a student.</p>
+          <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{id ? 'Edit Student' : 'Register New Student'}</h1>
+          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>{id ? 'Update student details.' : 'Complete the multi-step form to enroll a student.'}</p>
         </div>
       </div>
 

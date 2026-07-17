@@ -17,6 +17,7 @@ router.delete('/students/:id', authorize('superadmin', 'school_admin', 'principa
 // Parents
 router.get('/parents', StudentController.getAllParents);
 router.post('/parents', authorize('superadmin', 'dealer', 'school_admin', 'principal'), StudentController.createParent);
+router.get('/parents/:id', StudentController.getParentById);
 router.put('/parents/:id', authorize('superadmin', 'dealer', 'school_admin', 'principal'), StudentController.updateParent);
 router.delete('/parents/:id', authorize('superadmin', 'school_admin', 'principal'), StudentController.deleteParent);
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Plus, Filter, Download } from 'lucide-react';
+import { Search, Plus, Filter, Download, Edit2, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import axiosInstance from '../../api/axios';
 
@@ -8,7 +8,8 @@ const ParentsPage = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
+  const fetchParents = () => {
+    setLoading(true);
     axiosInstance.get('/api/students-parents/parents')
       .then(res => {
         if (res.data && res.data.success) {
@@ -19,14 +20,27 @@ const ParentsPage = () => {
             email: p.email || 'N/A',
             children: p.children_names || 'N/A',
             bus: p.vehicle_names || 'Unassigned',
-            pref: p.alert_preferences || 'SMS, Push'
+            pref: p.notification_preference || 'SMS, Push'
           }));
           setParents(mapped);
         }
       })
       .catch(err => console.error("Error fetching parents:", err))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { fetchParents(); }, []);
+
+  const deleteParent = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete parent "${name}"? This cannot be undone.`)) return;
+    try {
+      await axiosInstance.delete(`/api/students-parents/parents/${id}`);
+      setParents(prev => prev.filter(p => p.id !== id));
+    } catch (err) {
+      console.error('Delete parent failed', err);
+      alert(err.response?.data?.error || 'Failed to delete parent.');
+    }
+  };
 
   const filteredParents = parents.filter(p => {
     const nameMatch = p.name?.toLowerCase().includes(searchTerm.toLowerCase()) || false;
@@ -83,6 +97,7 @@ const ParentsPage = () => {
                 <th>Children (Class)</th>
                 <th>Assigned Bus</th>
                 <th>Notification Preference</th>
+                <th style={{ width: '80px', textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -116,6 +131,21 @@ const ParentsPage = () => {
                     <span className="badge badge-info">
                       {parent.pref}
                     </span>
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: '8px' }}>
+                      <Link to={`/parents/edit/${parent.id}`} className="action-btn" title="Edit Parent">
+                        <Edit2 size={16} />
+                      </Link>
+                      <button
+                        className="btn-ghost"
+                        style={{ padding: '6px', color: '#ef4444' }}
+                        title="Delete Parent"
+                        onClick={() => deleteParent(parent.id, parent.name)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

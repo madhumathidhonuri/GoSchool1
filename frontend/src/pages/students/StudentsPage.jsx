@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Plus, Filter, Download, Eye, Trash2, Upload, Zap, FileSpreadsheet, X, CheckCircle, AlertCircle } from 'lucide-react';
+import { Search, Plus, Filter, Download, Eye, Trash2, Upload, Zap, FileSpreadsheet, X, CheckCircle, AlertCircle, Edit2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import axiosInstance from '../../api/axios';
 
@@ -208,6 +208,9 @@ const StudentsPage = () => {
                     <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                       <Link to={`/students/view/${student.id}`} className="btn-ghost" style={{ padding: '6px', display: 'flex', alignItems: 'center' }} title="View Profile">
                         <Eye size={16} />
+                      </Link>
+                      <Link to={`/students/edit/${student.id}`} className="btn-ghost" style={{ padding: '6px', display: 'flex', alignItems: 'center' }} title="Edit Profile">
+                        <Edit2 size={16} />
                       </Link>
                       <button className="btn-ghost" style={{ padding: '6px' }} onClick={() => deleteStudent(student.id)} title="Delete">
                         <Trash2 size={16} color="#ef4444" />

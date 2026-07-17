@@ -26,7 +26,7 @@ const StudentController = {
         SELECT st.*, 
                s.name as school_name,
                r.name as route_name,
-               v.plate as vehicle_number,
+               COALESCE(NULLIF(v.plate, ''), v.name) as vehicle_number,
                v.driver_name,
                v.driver_phone as driver_mobile,
                p.name as pickup_stop_name,
@@ -56,7 +56,7 @@ const StudentController = {
         SELECT st.*, 
                s.name as school_name,
                r.name as route_name,
-               v.plate as vehicle_number,
+               COALESCE(NULLIF(v.plate, ''), v.name) as vehicle_number,
                v.driver_name,
                v.driver_phone as driver_mobile,
                p.name as pickup_stop_name,
@@ -131,6 +131,37 @@ const StudentController = {
         ipAddress: AuditService.getIp(req), userAgent: AuditService.getUserAgent(req)
       });
 
+      // ─── AUTO-LINK PARENT ────────────────────────────────────────────────────
+      // If parent_phone is provided, find existing parent or auto-create one
+      // so the admin never has to duplicate data in the Parents Registry.
+      const contactPhone = parent_phone || secondary_mobile || emergency_mobile;
+      const contactName  = parent_name  || father_name || mother_name || guardian_name;
+      if (contactPhone && contactName) {
+        try {
+          // Check if a parent with this phone already exists in the org
+          let parentRow = (await db.query(
+            'SELECT id FROM parents WHERE phone = $1 AND org_id = $2 LIMIT 1',
+            [contactPhone, orgId]
+          )).rows[0];
+
+          if (!parentRow) {
+            // Create the parent automatically from the student's contact info
+            const pref = parent_notification_enabled ? 'Push' : 'None';
+            parentRow = (await db.query(
+              `INSERT INTO parents (org_id, name, phone, email, notification_preference)
+               VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+              [orgId, contactName, contactPhone, email || null, pref]
+            )).rows[0];
+          }
+
+          // Link the student to the parent
+          await db.query('UPDATE students SET parent_id = $1 WHERE id = $2', [parentRow.id, result.rows[0].id]);
+        } catch (pErr) {
+          console.error('Auto-link parent error (non-fatal):', pErr.message);
+        }
+      }
+      // ─────────────────────────────────────────────────────────────────────────
+
       res.status(201).json({ success: true, data: result.rows[0] });
     } catch (err) {
       next(err);
@@ -186,6 +217,39 @@ const StudentController = {
           performedById: req.user?.id, orgId: req.user?.orgId,
           ipAddress: AuditService.getIp(req), userAgent: AuditService.getUserAgent(req)
         });
+
+        // ─── AUTO-LINK PARENT ON UPDATE ────────────────────────────────────────
+        const orgId2 = oldData?.org_id || req.user.orgId;
+        const contactPhone2 = parent_phone || secondary_mobile || emergency_mobile;
+        const contactName2  = parent_name  || father_name || mother_name || guardian_name;
+        if (contactPhone2 && contactName2) {
+          try {
+            let parentRow2 = (await db.query(
+              'SELECT id FROM parents WHERE phone = $1 AND org_id = $2 LIMIT 1',
+              [contactPhone2, orgId2]
+            )).rows[0];
+
+            if (!parentRow2) {
+              const pref2 = parent_notification_enabled ? 'Push' : 'None';
+              parentRow2 = (await db.query(
+                `INSERT INTO parents (org_id, name, phone, email, notification_preference)
+                 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+                [orgId2, contactName2, contactPhone2, email || null, pref2]
+              )).rows[0];
+            } else {
+              // Update existing parent name/email in case they changed
+              await db.query(
+                'UPDATE parents SET name = $1, email = $2, updated_at = NOW() WHERE id = $3',
+                [contactName2, email || null, parentRow2.id]
+              );
+            }
+
+            await db.query('UPDATE students SET parent_id = $1 WHERE id = $2', [parentRow2.id, id]);
+          } catch (pErr2) {
+            console.error('Auto-link parent (update) error (non-fatal):', pErr2.message);
+          }
+        }
+        // ───────────────────────────────────────────────────────────────────────
       }
 
       res.status(200).json({ success: true, data: result.rows[0] });
@@ -226,18 +290,29 @@ const StudentController = {
       let paramIndex = 1;
 
       if (req.user.role !== 'superadmin') {
-        conditions.push(`org_id = $${paramIndex++}`);
+        conditions.push(`p.org_id = $${paramIndex++}`);
         params.push(req.user.orgId);
       }
 
       if (search) {
-        conditions.push(`(name ILIKE $${paramIndex} OR phone ILIKE $${paramIndex})`);
+        conditions.push(`(p.name ILIKE $${paramIndex} OR p.phone ILIKE $${paramIndex})`);
         params.push(`%${search}%`);
         paramIndex++;
       }
 
       const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-      const result = await db.query(`SELECT * FROM parents ${whereClause} ORDER BY created_at DESC`, params);
+      const query = `
+        SELECT p.*, 
+               string_agg(DISTINCT s.name, ', ') AS children_names, 
+               string_agg(DISTINCT COALESCE(NULLIF(v.plate, ''), v.name), ', ') AS vehicle_names
+        FROM parents p
+        LEFT JOIN students s ON s.parent_id = p.id
+        LEFT JOIN vehicles v ON s.assigned_vehicle_id = v.id
+        ${whereClause}
+        GROUP BY p.id
+        ORDER BY p.created_at DESC
+      `;
+      const result = await db.query(query, params);
 
       res.status(200).json({ success: true, data: result.rows });
     } catch (err) {
@@ -247,7 +322,7 @@ const StudentController = {
 
   async createParent(req, res, next) {
     try {
-      const { name, phone, email, notification_preference } = req.body;
+      const { name, phone, email, notification_preference, student_ids } = req.body;
       const orgId = req.user.role === 'superadmin' ? req.body.org_id || req.user.orgId : req.user.orgId;
 
       const result = await db.query(
@@ -255,6 +330,10 @@ const StudentController = {
          VALUES ($1, $2, $3, $4, $5) RETURNING *`,
         [orgId, name, phone, email, notification_preference || 'Push']
       );
+
+      if (student_ids && Array.isArray(student_ids) && student_ids.length > 0) {
+        await db.query(`UPDATE students SET parent_id = $1 WHERE id = ANY($2::uuid[])`, [result.rows[0].id, student_ids]);
+      }
 
       await AuditService.log({
         auditType: 'user', entityType: 'Parent', entityId: result.rows[0].id, entityName: result.rows[0].name,
@@ -272,7 +351,7 @@ const StudentController = {
   async updateParent(req, res, next) {
     try {
       const { id } = req.params;
-      const { name, phone, email, notification_preference } = req.body;
+      const { name, phone, email, notification_preference, student_ids } = req.body;
 
       const oldRes = await db.query('SELECT * FROM parents WHERE id = $1', [id]);
       const oldData = oldRes.rows[0] || null;
@@ -282,6 +361,13 @@ const StudentController = {
          WHERE id = $5 RETURNING *`,
         [name, phone, email, notification_preference, id]
       );
+
+      if (student_ids && Array.isArray(student_ids)) {
+        await db.query(`UPDATE students SET parent_id = NULL WHERE parent_id = $1`, [id]);
+        if (student_ids.length > 0) {
+          await db.query(`UPDATE students SET parent_id = $1 WHERE id = ANY($2::uuid[])`, [id, student_ids]);
+        }
+      }
 
       if (result.rows.length > 0) {
         await AuditService.log({
@@ -316,6 +402,24 @@ const StudentController = {
       }
 
       res.status(200).json({ success: true, message: 'Parent deleted successfully' });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getParentById(req, res, next) {
+    try {
+      const { id } = req.params;
+      const result = await db.query('SELECT * FROM parents WHERE id = $1', [id]);
+      if (result.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Parent not found' });
+      }
+      
+      const parent = result.rows[0];
+      const studentsRes = await db.query('SELECT id FROM students WHERE parent_id = $1', [id]);
+      parent.student_ids = studentsRes.rows.map(s => s.id);
+      
+      res.status(200).json({ success: true, data: parent });
     } catch (err) {
       next(err);
     }

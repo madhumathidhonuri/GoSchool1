@@ -59,7 +59,7 @@ const EditDriverPage = () => {
     axiosInstance.get('/api/drivers-attendants/drivers')
       .then(res => {
         if (res.data && res.data.success) {
-          const driver = res.data.data.find(d => parseInt(d.id) === parseInt(id));
+          const driver = res.data.data.find(d => d.id === id);
           if (driver) {
             setForm({
               name: driver.name || '',

@@ -59,7 +59,7 @@ const EditAttendantPage = () => {
     axiosInstance.get('/api/drivers-attendants/attendants')
       .then(res => {
         if (res.data && res.data.success) {
-          const attendant = res.data.data.find(d => d.id === parseInt(id));
+          const attendant = res.data.data.find(d => d.id === id);
           if (attendant) {
             setForm({
               name: attendant.name || '',

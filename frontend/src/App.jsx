@@ -97,9 +97,11 @@ function App() {
               <Route path="attendants/edit/:id" element={<EditAttendantPage />} />
               <Route path="students" element={<StudentsPage />} />
               <Route path="students/add" element={<AddStudentPage />} />
+              <Route path="students/edit/:id" element={<AddStudentPage />} />
               <Route path="students/view/:id" element={<StudentDetailsPage />} />
               <Route path="parents" element={<ParentsPage />} />
               <Route path="parents/add" element={<AddParentPage />} />
+              <Route path="parents/edit/:id" element={<AddParentPage />} />
               <Route path="routes" element={<RoutesPage />} />
               <Route path="routes/add" element={<AddRoutePage />} />
               <Route path="routes/edit/:id" element={<AddRoutePage />} />

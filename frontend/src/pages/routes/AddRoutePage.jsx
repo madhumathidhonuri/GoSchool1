@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, Plus, Trash2, ArrowUp, ArrowDown, MapPin } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Save, Plus, Trash2, ArrowUp, ArrowDown, MapPin, Settings2 } from 'lucide-react';
 import axiosInstance from '../../api/axios';
 
 const AddRoutePage = () => {
+  const { id } = useParams();
+  const isEditing = !!id;
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [isAdvancedMode, setIsAdvancedMode] = useState(false);
 
   // Dropdown data
   const [schools, setSchools] = useState([]);
@@ -19,7 +22,7 @@ const AddRoutePage = () => {
     name: '',
     route_code: '',
     school_id: '',
-    route_type: 'Morning Pickup',
+    route_type: 'Both',
     status: 'Active',
     vehicle_id: '', // Deprecated in favor of busAllocations
     driver_id: '',
@@ -65,7 +68,50 @@ const AddRoutePage = () => {
       }
     };
     fetchDropdowns();
-  }, []);
+
+    // Prefill form if editing
+    if (id) {
+      axiosInstance.get('/api/routes-stops/routes')
+        .then(res => {
+          if (res.data.success) {
+            const route = res.data.data.find(r => r.id === id);
+            if (route) {
+              setFormData({
+                name: route.name || '',
+                route_code: route.route_code || '',
+                school_id: route.school_id || '',
+                route_type: route.route_type || 'Both',
+                status: route.status || 'Active',
+                vehicle_id: route.vehicle_id || '',
+                driver_id: route.driver_id || '',
+                attendant_id: route.attendant_id || '',
+                backup_bus_id: route.backup_bus_id || '',
+                start_time: route.start_time || '',
+                end_time: route.end_time || '',
+                distance: route.distance || '',
+                estimated_time: route.estimated_time || '',
+                max_students: route.max_students || '',
+                enable_parent_notifications: route.enable_parent_notifications || false,
+                enable_student_attendance: route.enable_student_attendance || false,
+                emergency_contact_number: route.emergency_contact_number || '',
+                route_notes: route.route_notes || ''
+              });
+              if (route.allocations && route.allocations.length > 0) {
+                setBusAllocations(route.allocations.map(a => ({
+                  vehicle_id: a.vehicle_id || '',
+                  driver_id: a.driver_id || '',
+                  attendant_id: a.attendant_id || '',
+                  backup_bus_id: a.backup_bus_id || '',
+                  start_time: a.start_time || '',
+                  end_time: a.end_time || ''
+                })));
+              }
+            }
+          }
+        })
+        .catch(err => console.error('Error fetching route for edit:', err));
+    }
+  }, [id]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -124,7 +170,7 @@ const AddRoutePage = () => {
 
   const handleSubmit = async (e, action = 'save') => {
     e.preventDefault();
-    if (!formData.name || !formData.route_code || !formData.school_id) {
+    if (!formData.name || !formData.route_code) {
       setError('Please fill in all required route details marked with *');
       return;
     }
@@ -147,7 +193,9 @@ const AddRoutePage = () => {
         bus_allocations: busAllocations
       };
 
-      const res = await axiosInstance.post('/api/routes-stops/routes', payload);
+      const res = isEditing
+        ? await axiosInstance.put(`/api/routes-stops/routes/${id}`, payload)
+        : await axiosInstance.post('/api/routes-stops/routes', payload);
       if (res.data.success) {
         const routeId = res.data.data.id;
         
@@ -186,13 +234,18 @@ const AddRoutePage = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
         <div>
           <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', margin: 0 }}>
-            Add New Route
+            {isEditing ? 'Edit Route' : 'Add New Route'}
           </h1>
           <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Create a new route profile, assign vehicles, and define bus stops.
+            {isEditing ? 'Update route details, stops, and bus allocations.' : 'Create a new route profile, assign vehicles, and define bus stops.'}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '12px' }}>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', marginRight: '8px', background: 'var(--bg-secondary)', padding: '6px 12px', borderRadius: '20px', border: '1px solid var(--border-color)' }}>
+            <Settings2 size={16} color="var(--text-secondary)" />
+            <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>Advanced Mode</span>
+            <input type="checkbox" checked={isAdvancedMode} onChange={(e) => setIsAdvancedMode(e.target.checked)} style={{ width: '16px', height: '16px', accentColor: 'var(--primary)', cursor: 'pointer', marginLeft: '4px' }} />
+          </label>
           <button className="btn-ghost" onClick={() => navigate('/routes')}>Cancel</button>
           <button className="btn-ghost" onClick={(e) => handleSubmit(e, 'saveAndAdd')} disabled={loading}>
             Save & Add Another
@@ -224,27 +277,31 @@ const AddRoutePage = () => {
             <input type="text" name="route_code" className="input-field" value={formData.route_code} onChange={handleChange} placeholder="e.g. RT-101" />
           </div>
           <div>
-            <label className="form-label">School *</label>
+            <label className="form-label">School (Optional)</label>
             <select name="school_id" className="input-field" value={formData.school_id} onChange={handleChange}>
               <option value="">Select a School...</option>
               {schools.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
-          <div>
-            <label className="form-label">Route Type</label>
-            <select name="route_type" className="input-field" value={formData.route_type} onChange={handleChange}>
-              <option value="Morning Pickup">Morning Pickup</option>
-              <option value="Afternoon Drop">Afternoon Drop</option>
-              <option value="Both">Both</option>
-            </select>
-          </div>
-          <div>
-            <label className="form-label">Status</label>
-            <select name="status" className="input-field" value={formData.status} onChange={handleChange}>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-            </select>
-          </div>
+          {isAdvancedMode && (
+            <>
+              <div>
+                <label className="form-label">Route Type</label>
+                <select name="route_type" className="input-field" value={formData.route_type} onChange={handleChange}>
+                  <option value="Morning Pickup">Morning Pickup</option>
+                  <option value="Afternoon Drop">Afternoon Drop</option>
+                  <option value="Both">Both</option>
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Status</label>
+                <select name="status" className="input-field" value={formData.status} onChange={handleChange}>
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -300,28 +357,32 @@ const AddRoutePage = () => {
                     </p>
                   )}
                 </div>
-                <div>
-                  <label className="form-label">Assigned Attendant</label>
-                  <select className="input-field" value={alloc.attendant_id} onChange={(e) => handleAllocationChange(index, 'attendant_id', e.target.value)}>
-                    <option value="">Select an Attendant... (Optional)</option>
-                    {attendants.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="form-label">Backup Bus (Optional)</label>
-                  <select className="input-field" value={alloc.backup_bus_id} onChange={(e) => handleAllocationChange(index, 'backup_bus_id', e.target.value)}>
-                    <option value="">None</option>
-                    {buses.map(b => <option key={b.id} value={b.id}>{b.name} ({b.plate})</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="form-label">Start Time</label>
-                  <input type="time" className="input-field" value={alloc.start_time} onChange={(e) => handleAllocationChange(index, 'start_time', e.target.value)} />
-                </div>
-                <div>
-                  <label className="form-label">End Time</label>
-                  <input type="time" className="input-field" value={alloc.end_time} onChange={(e) => handleAllocationChange(index, 'end_time', e.target.value)} />
-                </div>
+                {isAdvancedMode && (
+                  <>
+                    <div>
+                      <label className="form-label">Assigned Attendant</label>
+                      <select className="input-field" value={alloc.attendant_id} onChange={(e) => handleAllocationChange(index, 'attendant_id', e.target.value)}>
+                        <option value="">Select an Attendant... (Optional)</option>
+                        {attendants.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="form-label">Backup Bus (Optional)</label>
+                      <select className="input-field" value={alloc.backup_bus_id} onChange={(e) => handleAllocationChange(index, 'backup_bus_id', e.target.value)}>
+                        <option value="">None</option>
+                        {buses.map(b => <option key={b.id} value={b.id}>{b.name} ({b.plate})</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="form-label">Start Time</label>
+                      <input type="time" className="input-field" value={alloc.start_time} onChange={(e) => handleAllocationChange(index, 'start_time', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="form-label">End Time</label>
+                      <input type="time" className="input-field" value={alloc.end_time} onChange={(e) => handleAllocationChange(index, 'end_time', e.target.value)} />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           );
@@ -329,29 +390,31 @@ const AddRoutePage = () => {
       </div>
 
       {/* Section 3: Route Schedule */}
-      <div className="premium-card" style={{ padding: '24px', marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px' }}>
-          3. Route Schedule
-        </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
-          <div>
-            <label className="form-label">Overall Start Time (Optional)</label>
-            <input type="time" name="start_time" className="input-field" value={formData.start_time} onChange={handleChange} />
-          </div>
-          <div>
-            <label className="form-label">Overall End Time (Optional)</label>
-            <input type="time" name="end_time" className="input-field" value={formData.end_time} onChange={handleChange} />
-          </div>
-          <div>
-            <label className="form-label">Total Distance (km)</label>
-            <input type="number" step="0.1" name="distance" className="input-field" value={formData.distance} onChange={handleChange} placeholder="e.g. 15.5" />
-          </div>
-          <div>
-            <label className="form-label">Est. Duration (mins)</label>
-            <input type="number" name="estimated_time" className="input-field" value={formData.estimated_time} onChange={handleChange} placeholder="e.g. 45" />
+      {isAdvancedMode && (
+        <div className="premium-card" style={{ padding: '24px', marginBottom: '24px' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px' }}>
+            3. Route Schedule
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
+            <div>
+              <label className="form-label">Overall Start Time (Optional)</label>
+              <input type="time" name="start_time" className="input-field" value={formData.start_time} onChange={handleChange} />
+            </div>
+            <div>
+              <label className="form-label">Overall End Time (Optional)</label>
+              <input type="time" name="end_time" className="input-field" value={formData.end_time} onChange={handleChange} />
+            </div>
+            <div>
+              <label className="form-label">Total Distance (km)</label>
+              <input type="number" step="0.1" name="distance" className="input-field" value={formData.distance} onChange={handleChange} placeholder="e.g. 15.5" />
+            </div>
+            <div>
+              <label className="form-label">Est. Duration (mins)</label>
+              <input type="number" name="estimated_time" className="input-field" value={formData.estimated_time} onChange={handleChange} placeholder="e.g. 45" />
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Section 4: Route Stops */}
       <div className="premium-card" style={{ padding: '24px', marginBottom: '24px' }}>
@@ -364,107 +427,64 @@ const AddRoutePage = () => {
           </button>
         </div>
         
-        <div className="data-table-container">
-          <table className="data-table" style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden' }}>
-            <thead>
-              <tr style={{ background: 'var(--bg-secondary)' }}>
-                <th style={{ width: '60px' }}>Order</th>
-                <th>Stop Name</th>
-                <th>Pickup / Drop</th>
-                <th>Morning Times</th>
-                <th>Evening Times</th>
-                <th style={{ textAlign: 'right', width: '120px' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stops.map((stop, index) => (
-                <tr key={index}>
-                  <td style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>{index + 1}</td>
-                  <td>
-                    <div style={{ position: 'relative' }}>
-                      <MapPin size={16} color="var(--primary)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
-                      <input type="text" className="input-field" style={{ paddingLeft: '32px' }} value={stop.name} onChange={(e) => handleStopChange(index, 'name', e.target.value)} placeholder="Enter Stop Name" />
-                    </div>
-                  </td>
-                  <td>
-                    <select className="input-field" value={stop.pickup_drop} onChange={(e) => handleStopChange(index, 'pickup_drop', e.target.value)}>
-                      <option value="Pickup">Pickup Only</option>
-                      <option value="Drop">Drop Only</option>
-                      <option value="Both">Both</option>
-                    </select>
-                  </td>
-                  <td>
-                    {stop.pickup_drop !== 'Drop' ? (
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        <input type="time" className="input-field" style={{ padding: '6px' }} value={stop.morning_arrival_time || ''} onChange={(e) => handleStopChange(index, 'morning_arrival_time', e.target.value)} title="Morning Arrival" />
-                        <span style={{ color: 'var(--text-secondary)' }}>-</span>
-                        <input type="time" className="input-field" style={{ padding: '6px' }} value={stop.morning_departure_time || ''} onChange={(e) => handleStopChange(index, 'morning_departure_time', e.target.value)} title="Morning Departure" />
-                      </div>
-                    ) : (
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>N/A (Drop Only)</span>
-                    )}
-                  </td>
-                  <td>
-                    {stop.pickup_drop !== 'Pickup' ? (
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        <input type="time" className="input-field" style={{ padding: '6px' }} value={stop.evening_arrival_time || ''} onChange={(e) => handleStopChange(index, 'evening_arrival_time', e.target.value)} title="Evening Arrival" />
-                        <span style={{ color: 'var(--text-secondary)' }}>-</span>
-                        <input type="time" className="input-field" style={{ padding: '6px' }} value={stop.evening_departure_time || ''} onChange={(e) => handleStopChange(index, 'evening_departure_time', e.target.value)} title="Evening Departure" />
-                      </div>
-                    ) : (
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>N/A (Pickup Only)</span>
-                    )}
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '4px' }}>
-                      <button type="button" className="btn-ghost" onClick={() => moveStop(index, 'up')} disabled={index === 0} style={{ padding: '6px', opacity: index === 0 ? 0.3 : 1 }}>
-                        <ArrowUp size={16} />
-                      </button>
-                      <button type="button" className="btn-ghost" onClick={() => moveStop(index, 'down')} disabled={index === stops.length - 1} style={{ padding: '6px', opacity: index === stops.length - 1 ? 0.3 : 1 }}>
-                        <ArrowDown size={16} />
-                      </button>
-                      <button type="button" className="btn-ghost" onClick={() => removeStop(index)} disabled={stops.length <= 2} style={{ padding: '6px', color: 'var(--error)', opacity: stops.length <= 2 ? 0.3 : 1 }}>
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {stops.map((stop, index) => (
+            <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '16px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--primary)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '14px' }}>
+                {index + 1}
+              </div>
+              <div style={{ flex: 1, position: 'relative' }}>
+                <MapPin size={18} color="var(--primary)" style={{ position: 'absolute', left: '12px', top: '10px' }} />
+                <input type="text" className="input-field" style={{ paddingLeft: '40px', margin: 0, width: '100%' }} value={stop.name} onChange={(e) => handleStopChange(index, 'name', e.target.value)} placeholder="Enter Stop Name (e.g. City Center)" />
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button type="button" className="btn-ghost" onClick={() => moveStop(index, 'up')} disabled={index === 0} style={{ padding: '8px', opacity: index === 0 ? 0.3 : 1, color: 'var(--text-secondary)' }}>
+                  <ArrowUp size={18} />
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => moveStop(index, 'down')} disabled={index === stops.length - 1} style={{ padding: '8px', opacity: index === stops.length - 1 ? 0.3 : 1, color: 'var(--text-secondary)' }}>
+                  <ArrowDown size={18} />
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => removeStop(index)} disabled={stops.length <= 2} style={{ padding: '8px', color: 'var(--error)', opacity: stops.length <= 2 ? 0.3 : 1 }}>
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
       {/* Section 5: Route Settings */}
-      <div className="premium-card" style={{ padding: '24px', marginBottom: '40px' }}>
-        <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px' }}>
-          5. Route Settings
-        </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
-          <div>
-            <label className="form-label">Overall Maximum Students Capacity</label>
-            <input type="number" name="max_students" className="input-field" value={formData.max_students} onChange={handleChange} placeholder="e.g. 40" />
-          </div>
-          <div>
-            <label className="form-label">Emergency Contact Number</label>
-            <input type="text" name="emergency_contact_number" className="input-field" value={formData.emergency_contact_number} onChange={handleChange} placeholder="Contact during emergencies" />
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', justifyContent: 'center', paddingTop: '24px' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
-              <input type="checkbox" name="enable_parent_notifications" checked={formData.enable_parent_notifications} onChange={handleChange} style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }} />
-              <span style={{ fontSize: '15px', color: 'var(--text-primary)' }}>Enable Live Notifications for Parents</span>
-            </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
-              <input type="checkbox" name="enable_student_attendance" checked={formData.enable_student_attendance} onChange={handleChange} style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }} />
-              <span style={{ fontSize: '15px', color: 'var(--text-primary)' }}>Enable Boarding/Alighting Attendance</span>
-            </label>
-          </div>
-          <div style={{ gridColumn: '1 / -1' }}>
-            <label className="form-label">Route Notes</label>
-            <textarea name="route_notes" className="input-field" style={{ minHeight: '80px', resize: 'vertical' }} value={formData.route_notes} onChange={handleChange} placeholder="Add any special instructions or notes for the driver..." />
+      {isAdvancedMode && (
+        <div className="premium-card" style={{ padding: '24px', marginBottom: '40px' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px' }}>
+            5. Route Settings
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+            <div>
+              <label className="form-label">Overall Maximum Students Capacity</label>
+              <input type="number" name="max_students" className="input-field" value={formData.max_students} onChange={handleChange} placeholder="e.g. 40" />
+            </div>
+            <div>
+              <label className="form-label">Emergency Contact Number</label>
+              <input type="text" name="emergency_contact_number" className="input-field" value={formData.emergency_contact_number} onChange={handleChange} placeholder="Contact during emergencies" />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', justifyContent: 'center', paddingTop: '24px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                <input type="checkbox" name="enable_parent_notifications" checked={formData.enable_parent_notifications} onChange={handleChange} style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }} />
+                <span style={{ fontSize: '15px', color: 'var(--text-primary)' }}>Enable Live Notifications for Parents</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                <input type="checkbox" name="enable_student_attendance" checked={formData.enable_student_attendance} onChange={handleChange} style={{ width: '18px', height: '18px', accentColor: 'var(--primary)' }} />
+                <span style={{ fontSize: '15px', color: 'var(--text-primary)' }}>Enable Boarding/Alighting Attendance</span>
+              </label>
+            </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label className="form-label">Route Notes</label>
+              <textarea name="route_notes" className="input-field" style={{ minHeight: '80px', resize: 'vertical' }} value={formData.route_notes} onChange={handleChange} placeholder="Add any special instructions or notes for the driver..." />
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
     </div>
   );

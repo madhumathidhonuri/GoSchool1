@@ -35,7 +35,7 @@ CREATE TABLE users (
   org_id      UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   email       VARCHAR(100) UNIQUE NOT NULL,
   password    VARCHAR(255) NOT NULL,  -- bcrypt hashed
-  role        VARCHAR(20) NOT NULL CHECK (role IN ('superadmin','dealer','customer')),
+  role        VARCHAR(20) NOT NULL CHECK (role IN ('superadmin','dealer','customer','principal','school_admin','parent','driver')),
   name        VARCHAR(100),
   phone       VARCHAR(20),
   is_active   BOOLEAN DEFAULT TRUE,

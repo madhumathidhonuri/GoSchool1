@@ -20,6 +20,7 @@ function errorHandler(err, req, res, next) {
 
   // PostgreSQL foreign key violation
   if (err.code === '23503') {
+    console.error("FK Violation:", err.constraint, err.detail);
     return res.status(400).json({
       success: false,
       error: 'Referenced record does not exist.',

@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Save, User, Bell, Phone, MessageSquare } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, Save, User, Bell, Phone, MessageSquare, Users } from 'lucide-react';
 import axiosInstance from '../../api/axios';
-import { useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 
 const AddParentPage = () => {
+  const { id } = useParams();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [studentsList, setStudentsList] = useState([]);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -15,7 +17,41 @@ const AddParentPage = () => {
     notify_whatsapp: false,
     notify_call: false,
     notify_push: true, // Default true
+    student_ids: []
   });
+
+  useEffect(() => {
+    // Fetch all students to populate dropdown
+    axiosInstance.get('/api/students-parents/students')
+      .then(res => {
+        if (res.data.success) {
+          setStudentsList(res.data.data);
+        }
+      })
+      .catch(err => console.error("Failed to fetch students", err));
+
+    if (id) {
+      // Edit mode, fetch parent
+      axiosInstance.get(`/api/students-parents/parents/${id}`)
+        .then(res => {
+          if (res.data.success) {
+            const p = res.data.data;
+            const pref = p.notification_preference || '';
+            setFormData({
+              name: p.name || '',
+              phone: p.phone || '',
+              email: p.email || '',
+              notify_sms: pref.includes('SMS'),
+              notify_whatsapp: pref.includes('WhatsApp'),
+              notify_call: pref.includes('Voice'),
+              notify_push: pref.includes('Push'),
+              student_ids: p.student_ids || []
+            });
+          }
+        })
+        .catch(err => console.error("Failed to fetch parent", err));
+    }
+  }, [id]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -27,6 +63,17 @@ const AddParentPage = () => {
 
   const togglePermission = (field) => {
     setFormData(prev => ({ ...prev, [field]: !prev[field] }));
+  };
+
+  const handleStudentSelect = (studentId) => {
+    setFormData(prev => {
+      const current = prev.student_ids;
+      if (current.includes(studentId)) {
+        return { ...prev, student_ids: current.filter(id => id !== studentId) };
+      } else {
+        return { ...prev, student_ids: [...current, studentId] };
+      }
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -49,16 +96,23 @@ const AddParentPage = () => {
         name: formData.name,
         phone: formData.phone,
         email: formData.email,
-        notification_preference: prefs.length > 0 ? prefs.join(', ') : 'None'
+        notification_preference: prefs.length > 0 ? prefs.join(', ') : 'None',
+        student_ids: formData.student_ids
       };
 
-      const res = await axiosInstance.post('/api/students-parents/parents', payload);
+      let res;
+      if (id) {
+        res = await axiosInstance.put(`/api/students-parents/parents/${id}`, payload);
+      } else {
+        res = await axiosInstance.post('/api/students-parents/parents', payload);
+      }
+
       if (res.data.success) {
         navigate('/parents');
       }
     } catch (err) {
       console.error(err);
-      alert(err.response?.data?.error || "Failed to add parent.");
+      alert(err.response?.data?.error || "Failed to save parent.");
     } finally {
       setLoading(false);
     }
@@ -72,13 +126,13 @@ const AddParentPage = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, letterSpacing: '0.02em' }}>
-              Dashboard / Parents / <span style={{ color: '#0f172a', fontWeight: 600 }}>Add Parent</span>
+              Dashboard / Parents / <span style={{ color: '#0f172a', fontWeight: 600 }}>{id ? 'Edit Parent' : 'Add Parent'}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <button onClick={() => navigate('/parents')} style={{ padding: '8px', border: '1px solid #e2e8f0', background: 'white', borderRadius: '10px', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <ArrowLeft size={20} color="#475569" />
               </button>
-              <h1 style={{ fontSize: '28px', fontWeight: 800, margin: 0, color: '#0f172a' }}>Add New Parent</h1>
+              <h1 style={{ fontSize: '28px', fontWeight: 800, margin: 0, color: '#0f172a' }}>{id ? 'Edit Parent' : 'Add New Parent'}</h1>
             </div>
           </div>
           
@@ -118,6 +172,45 @@ const AddParentPage = () => {
                 <label className="form-label">Email Address</label>
                 <input type="email" name="email" className="input-field" value={formData.email} onChange={handleChange} placeholder="e.g. john@example.com" />
               </div>
+            </div>
+          </div>
+
+          {/* Section 1.5: Linked Children */}
+          <div style={{ backgroundColor: 'white', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 20px rgba(0,0,0,0.03)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#16a34a' }}>
+                <Users size={24} />
+              </div>
+              <div>
+                <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 4px 0', color: '#1e293b' }}>Linked Children</h2>
+                <div style={{ fontSize: '14px', color: '#64748b' }}>Select all students that belong to this parent.</div>
+              </div>
+            </div>
+            <div style={{ width: '100%', height: '1px', backgroundColor: '#f1f5f9', marginBottom: '24px' }} />
+            
+            <div style={{ maxHeight: '300px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', paddingRight: '12px' }}>
+              {studentsList.length === 0 ? (
+                <div style={{ color: '#64748b', fontSize: '14px', fontStyle: 'italic' }}>No students available to link.</div>
+              ) : (
+                studentsList.map(s => {
+                  const isSelected = formData.student_ids.includes(s.id);
+                  return (
+                    <div 
+                      key={s.id} 
+                      onClick={() => handleStudentSelect(s.id)}
+                      style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px', borderRadius: '12px', border: isSelected ? '2px solid #16a34a' : '1px solid #e2e8f0', backgroundColor: isSelected ? '#f0fdf4' : 'white', cursor: 'pointer', transition: 'all 0.2s' }}
+                    >
+                      <div style={{ width: '24px', height: '24px', borderRadius: '6px', border: isSelected ? 'none' : '2px solid #cbd5e1', backgroundColor: isSelected ? '#16a34a' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        {isSelected && <div style={{ color: 'white' }}>✓</div>}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 600, color: isSelected ? '#166534' : '#1e293b' }}>{s.first_name || s.name} {s.last_name || ''}</div>
+                        <div style={{ fontSize: '13px', color: '#64748b' }}>Class: {s.class || 'N/A'} • Admission: {s.admission_number || 'N/A'}</div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
 
