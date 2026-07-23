@@ -4,6 +4,8 @@ import { AuthContext } from './AuthContext';
 
 export const SocketContext = createContext(null);
 
+export const useSocket = () => useContext(SocketContext);
+
 export const SocketProvider = ({ children }) => {
   const { user, isAuthenticated } = useContext(AuthContext) || {};
   const [socket, setSocket] = useState(null);

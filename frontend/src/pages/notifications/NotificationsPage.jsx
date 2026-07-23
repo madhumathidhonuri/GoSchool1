@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Bell, AlertTriangle, ShieldAlert, CheckCircle, Info } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import axiosInstance from '../../api/axios';
 
 const MOCK_NOTIFICATIONS = [
   { id: 1, type: 'SOS', message: 'Emergency SOS activated on Bus B-12 near Patel Nagar!', time: '10:14 AM', level: 'Danger' },
@@ -11,7 +13,25 @@ const MOCK_NOTIFICATIONS = [
 ];
 
 const NotificationsPage = () => {
+  const { user } = useAuth();
   const [notifications, setNotifications] = useState(MOCK_NOTIFICATIONS);
+
+  useEffect(() => {
+    if (user?.role === 'parent') {
+      axiosInstance.get('/api/students-parents/parent-children')
+        .then(res => {
+          if (res.data.success && res.data.data.length > 0) {
+            const child = res.data.data[0];
+            setNotifications([
+              { id: 101, type: 'Bus Status', message: `School bus (${child.vehicle_name || 'Assigned Bus'}) for ${child.name} is on standby/active route.`, time: 'Just Now', level: 'Info' },
+              { id: 102, type: 'Route Schedule', message: `Assigned Pickup Stop: ${child.pickup_stop_name || 'Assigned Stop'} (${child.route_name || 'Standard Route'}).`, time: 'Today', level: 'Success' },
+              { id: 103, type: 'Safety Info', message: `Driver ${child.driver_name || 'Assigned'} and Attendant ${child.attendant_name || 'Assigned'} assigned to student ${child.name}.`, time: 'Today', level: 'Info' }
+            ]);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [user]);
 
   return (
     <div className="animate-slide-up">

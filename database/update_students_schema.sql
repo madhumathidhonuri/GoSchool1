@@ -1,6 +1,8 @@
 -- Update Students Schema to match full feature set
 
 -- Drop restrictive constraints
+ALTER TABLE students ADD COLUMN IF NOT EXISTS school_id UUID REFERENCES schools(id) ON DELETE SET NULL;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS last_name VARCHAR(100);
 ALTER TABLE students DROP CONSTRAINT IF EXISTS students_status_check;
 ALTER TABLE students ALTER COLUMN school_id DROP NOT NULL;
 ALTER TABLE students ALTER COLUMN last_name DROP NOT NULL;
@@ -21,6 +23,8 @@ BEGIN
 END $$;
 
 -- Add all missing columns
+ALTER TABLE students ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES parents(id) ON DELETE SET NULL;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS school_id UUID REFERENCES schools(id) ON DELETE SET NULL;
 ALTER TABLE students ADD COLUMN IF NOT EXISTS org_id UUID REFERENCES organizations(id) ON DELETE CASCADE;
 ALTER TABLE students ADD COLUMN IF NOT EXISTS admission_number VARCHAR(50);
 ALTER TABLE students ADD COLUMN IF NOT EXISTS class VARCHAR(50);

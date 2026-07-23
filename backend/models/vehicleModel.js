@@ -70,6 +70,22 @@ const VehicleModel = {
         JOIN user_groups ug ON vg.group_id = ug.group_id
         WHERE ug.user_id = $${paramIndex++}
       )`;
+    } else if (role === 'parent') {
+      // See ONLY vehicles assigned to this parent's children
+      params.push(userId);
+      whereClause = `WHERE v.is_active = TRUE AND v.id IN (
+        SELECT st.assigned_vehicle_id 
+        FROM students st
+        LEFT JOIN parents p ON (st.parent_id = p.id OR st.parent_phone = p.phone OR st.email = p.email)
+        WHERE st.assigned_vehicle_id IS NOT NULL AND (
+          st.parent_id IN (SELECT id FROM parents WHERE user_id = $${paramIndex} OR email = (SELECT email FROM users WHERE id = $${paramIndex}) OR phone = (SELECT phone FROM users WHERE id = $${paramIndex}))
+          OR st.parent_phone = (SELECT phone FROM users WHERE id = $${paramIndex})
+          OR p.user_id = $${paramIndex}
+          OR p.email = (SELECT email FROM users WHERE id = $${paramIndex})
+          OR p.phone = (SELECT phone FROM users WHERE id = $${paramIndex})
+        )
+      )`;
+      paramIndex++;
     } else {
       // See vehicles in own org + child orgs
       params.push(orgId);

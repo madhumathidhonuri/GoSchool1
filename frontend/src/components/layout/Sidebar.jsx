@@ -114,30 +114,25 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
     }
   ];
 
-  // Default nav for other roles (customer, etc.)
-  const defaultNav = [
+  // Parent nav — dedicated simplified portal
+  const parentNav = [
     {
-      label: 'Main Menu',
+      label: 'Parent Portal',
       items: [
-        { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+        { name: 'My Children & Bus', path: '/dashboard', icon: LayoutDashboard },
+        { name: 'Live Tracking Map', path: '/tracking', icon: Map },
       ],
     },
     {
-      label: 'Customer Tools',
+      label: 'Notifications',
       items: [
-        { name: 'Geofences', path: '/admin/geofences', icon: Shield },
-
-      ]
-    },
-    {
-      label: 'System Settings',
-      items: [
-        { name: 'Settings', path: '/settings', icon: Settings },
+        { name: 'Alerts & Messages', path: '/notifications', icon: Bell },
       ]
     }
   ];
 
-  const navGroups = isSuperOrDealer ? superAdminNav : isSchoolAdmin ? schoolAdminNav : defaultNav;
+  const isParent = user?.role === 'parent';
+  const navGroups = isParent ? parentNav : isSuperOrDealer ? superAdminNav : isSchoolAdmin ? schoolAdminNav : defaultNav;
 
   const handleRestoreAdmin = async () => {
     const res = await restoreAdmin();

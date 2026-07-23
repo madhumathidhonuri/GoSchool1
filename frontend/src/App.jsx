@@ -65,15 +65,16 @@ import AlertsAdminPage from './pages/admin/AlertsAdminPage';
 import GeofencesAdminPage from './pages/admin/GeofencesAdminPage';
 import BillingAdminPage from './pages/admin/BillingAdminPage';
 import OrganizationProfilePage from './modules/profile/OrganizationProfilePage';
+import ParentDashboardPage from './pages/parent/ParentDashboardPage';
 import { useAuth } from './hooks/useAuth';
 
-// Role-aware dashboard — school_admin/principal → SchoolDashboard, others → SuperAdmin Dashboard
+// Role-aware dashboard — parent → ParentDashboardPage, others → DashboardPage
 const RoleDashboard = ({ setAppVehicles }) => {
   const { user } = useAuth();
-  const isSchoolAdmin = user?.role === 'school_admin' || user?.role === 'principal';
-  return isSchoolAdmin
-    ? <SchoolDashboardPage />
-    : <DashboardPage setAppVehicles={setAppVehicles} />;
+  if (user?.role === 'parent') {
+    return <ParentDashboardPage />;
+  }
+  return <DashboardPage setAppVehicles={setAppVehicles} />;
 };
 
 function App() {
@@ -93,8 +94,9 @@ function App() {
             <Route path="/" element={<DashboardLayout vehicles={vehicles} />}>
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<RoleDashboard setAppVehicles={setVehicles} />} />
+              <Route path="parent/dashboard" element={<ParentDashboardPage />} />
               <Route path="tracking" element={<TrackingPage setAppVehicles={setVehicles} />} />
-              
+
               {/* New School Bus Management Modules */}
               <Route path="schools" element={<SchoolsPage />} />
               <Route path="schools/add" element={<AddSchoolPage />} />

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Save, User, Bell, Phone, MessageSquare, Users } from 'lucide-react';
+import { ArrowLeft, Save, User, Bell, Phone, MessageSquare, Users, Lock, Eye, EyeOff, Key } from 'lucide-react';
 import axiosInstance from '../../api/axios';
 import { useParams, useNavigate } from 'react-router-dom';
 
@@ -8,11 +8,13 @@ const AddParentPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [studentsList, setStudentsList] = useState([]);
+  const [showPassword, setShowPassword] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
     email: '',
+    password: '',
     notify_sms: false,
     notify_whatsapp: false,
     notify_call: false,
@@ -96,6 +98,7 @@ const AddParentPage = () => {
         name: formData.name,
         phone: formData.phone,
         email: formData.email,
+        password: formData.password,
         notification_preference: prefs.length > 0 ? prefs.join(', ') : 'None',
         student_ids: formData.student_ids
       };
@@ -168,9 +171,56 @@ const AddParentPage = () => {
                 <label className="form-label">Primary Phone *</label>
                 <input type="tel" name="phone" className="input-field" value={formData.phone} onChange={handleChange} placeholder="e.g. +1 234 567 8900" required />
               </div>
-              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label className="form-label">Email Address</label>
-                <input type="email" name="email" className="input-field" value={formData.email} onChange={handleChange} placeholder="e.g. john@example.com" />
+            </div>
+          </div>
+
+          {/* Section: Parent Login Credentials */}
+          <div style={{ backgroundColor: 'white', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 20px rgba(0,0,0,0.03)', border: '2px solid #e0e7ff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#e0e7ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4f46e5' }}>
+                <Key size={24} />
+              </div>
+              <div>
+                <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 4px 0', color: '#1e293b' }}>Parent Login Credentials</h2>
+                <div style={{ fontSize: '14px', color: '#64748b' }}>Set up the portal login details so the parent can log in to track their children</div>
+              </div>
+            </div>
+            <div style={{ width: '100%', height: '1px', backgroundColor: '#f1f5f9', marginBottom: '24px' }} />
+            
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+              <div className="form-group">
+                <label className="form-label">Email / Login Username *</label>
+                <input 
+                  type="email" 
+                  name="email" 
+                  className="input-field" 
+                  value={formData.email} 
+                  onChange={handleChange} 
+                  placeholder="e.g. parent@example.com" 
+                  required 
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">{id ? 'New Password (optional)' : 'Account Password *'}</label>
+                <div style={{ position: 'relative' }}>
+                  <input 
+                    type={showPassword ? "text" : "password"} 
+                    name="password" 
+                    className="input-field" 
+                    style={{ paddingRight: '40px' }}
+                    value={formData.password} 
+                    onChange={handleChange} 
+                    placeholder={id ? "••••••••" : "e.g. ParentPass123"} 
+                    required={!id}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -9,12 +9,14 @@ const UserModel = {
    * Find user by email or username (for login)
    */
   async findByIdentifier(identifier) {
+    const clean = (identifier || '').trim().toLowerCase();
+    const raw = (identifier || '').trim();
     const result = await db.query(
       `SELECT u.*, o.name as org_name, o.type as org_type
        FROM users u
        JOIN organizations o ON u.org_id = o.id
-       WHERE (u.email = $1 OR u.username = $1) AND u.is_active = TRUE`,
-      [identifier]
+       WHERE (LOWER(u.email) = $1 OR LOWER(u.username) = $1 OR u.phone = $1 OR u.phone = $2) AND u.is_active = TRUE`,
+      [clean, raw]
     );
     return result.rows[0] || null;
   },

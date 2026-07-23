@@ -41,14 +41,35 @@ async function runMigrations() {
     `);
     console.log('[DB-MIGRATE] ✓ users.username column verified/added.');
 
+    console.log('[DB-MIGRATE] Ensuring parents.user_id column exists...');
+    await client.query(`
+      ALTER TABLE parents 
+      ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE SET NULL;
+    `);
+    console.log('[DB-MIGRATE] ✓ parents.user_id column verified/added.');
+
+    console.log('[DB-MIGRATE] Ensuring students.parent_id column exists...');
+    await client.query(`
+      ALTER TABLE students 
+      ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES parents(id) ON DELETE SET NULL;
+    `);
+    console.log('[DB-MIGRATE] ✓ students.parent_id column verified/added.');
+
     // List of migration files to execute in order
     const migrations = [
+      { name: 'School Bus Migration', file: 'school_bus_migration.sql' },
+      { name: 'Update Students Schema', file: 'update_students_schema.sql' },
+      { name: 'Fix Routes and Stops Schema', file: 'fix_routes_schema.sql' },
       { name: 'Devices Migration', file: 'devices_migration.sql' },
       { name: 'Audit Logs Migration', file: 'audit_migration.sql' },
       { name: 'Organization Profiles Migration', file: 'profile_migration.sql' },
       { name: 'Geofences and Routes Migration', file: 'geofence_route_migration.sql' },
       { name: 'Raw Packets Enhancement Migration', file: 'raw_packets_enhancement_migration.sql' },
-      { name: 'Raw Packets Maintenance Migration', file: 'raw_packets_maintenance_migration.sql' }
+      { name: 'Raw Packets Maintenance Migration', file: 'raw_packets_maintenance_migration.sql' },
+      { name: 'Settings Migration', file: 'settings_migration.sql' },
+      { name: 'Forgot Password Migration', file: 'forgot_password_migration.sql' },
+      { name: 'Reports Enhancement Migration', file: 'reports_enhancement_migration.sql' },
+      { name: 'Parent Module Migration', file: 'parent_module_migration.sql' }
     ];
 
     for (const migration of migrations) {
@@ -63,6 +84,26 @@ async function runMigrations() {
       console.log(`[DB-MIGRATE] Executing ${migration.file}...`);
       await client.query(sql);
       console.log(`[DB-MIGRATE] ✓ ${migration.name} applied successfully.`);
+    }
+
+    console.log('[DB-MIGRATE] Ensuring all parents have user login accounts...');
+    const bcrypt = require('bcryptjs');
+    const unlinkedParents = await client.query('SELECT * FROM parents WHERE user_id IS NULL');
+    if (unlinkedParents.rows.length > 0) {
+      const salt = await bcrypt.genSalt(10);
+      const defaultHash = await bcrypt.hash('password123', salt);
+      for (const p of unlinkedParents.rows) {
+        const email = p.email && p.email.trim() ? p.email.toLowerCase().trim() : `${p.phone.replace(/\D/g, '')}@parent.local`;
+        const uRes = await client.query(
+          `INSERT INTO users (org_id, email, password, role, name, phone)
+           VALUES ($1, $2, $3, 'parent', $4, $5)
+           ON CONFLICT (email) DO UPDATE SET role = 'parent', name = EXCLUDED.name, phone = EXCLUDED.phone
+           RETURNING id`,
+          [p.org_id, email, defaultHash, p.name, p.phone]
+        );
+        await client.query('UPDATE parents SET user_id = $1, email = $2 WHERE id = $3', [uRes.rows[0].id, email, p.id]);
+        console.log(`[DB-MIGRATE] ✓ Created user account for parent "${p.name}" (${email})`);
+      }
     }
 
     console.log('============================================================');

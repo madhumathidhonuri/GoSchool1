@@ -79,10 +79,25 @@ CREATE TABLE IF NOT EXISTS bus_stops (
   updated_at  TIMESTAMP DEFAULT NOW()
 );
 
--- 6. Students
+-- 6. Parents
+CREATE TABLE IF NOT EXISTS parents (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id      UUID REFERENCES organizations(id) ON DELETE CASCADE,
+  user_id     UUID REFERENCES users(id) ON DELETE SET NULL,
+  name        VARCHAR(100) NOT NULL,
+  phone       VARCHAR(20) UNIQUE NOT NULL,
+  email       VARCHAR(100),
+  notification_preference VARCHAR(50) DEFAULT 'Push',
+  created_at  TIMESTAMP DEFAULT NOW(),
+  updated_at  TIMESTAMP DEFAULT NOW()
+);
+
+-- 7. Students
 CREATE TABLE IF NOT EXISTS students (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id      UUID REFERENCES organizations(id) ON DELETE CASCADE,
+  school_id   UUID REFERENCES schools(id) ON DELETE SET NULL,
+  parent_id   UUID REFERENCES parents(id) ON DELETE SET NULL,
   name        VARCHAR(100) NOT NULL,
   admission_number VARCHAR(50) UNIQUE NOT NULL,
   class       VARCHAR(20),
@@ -95,18 +110,6 @@ CREATE TABLE IF NOT EXISTS students (
   drop_stop_id UUID REFERENCES bus_stops(id) ON DELETE SET NULL,
   rfid_card   VARCHAR(50),
   status      VARCHAR(20) DEFAULT 'Active' CHECK (status IN ('Active', 'Inactive')),
-  created_at  TIMESTAMP DEFAULT NOW(),
-  updated_at  TIMESTAMP DEFAULT NOW()
-);
-
--- 7. Parents
-CREATE TABLE IF NOT EXISTS parents (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  org_id      UUID REFERENCES organizations(id) ON DELETE CASCADE,
-  name        VARCHAR(100) NOT NULL,
-  phone       VARCHAR(20) UNIQUE NOT NULL,
-  email       VARCHAR(100),
-  notification_preference VARCHAR(50) DEFAULT 'Push' CHECK (notification_preference IN ('Push', 'SMS', 'Voice', 'Push, SMS', 'Push, Voice', 'SMS, Voice', 'All')),
   created_at  TIMESTAMP DEFAULT NOW(),
   updated_at  TIMESTAMP DEFAULT NOW()
 );

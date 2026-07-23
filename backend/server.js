@@ -138,9 +138,17 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/profile', profileRoutes);
 
+const StudentController = require('./controllers/studentController');
+const { authenticate } = require('./middleware/auth');
+
 app.use('/api/schools', schoolRoutes);
 app.use('/api/drivers-attendants', driverRoutes);
 app.use('/api/students-parents', studentRoutes);
+app.get('/api/students-parents/parent-children', authenticate, StudentController.getParentChildren);
+app.get('/api/parent-children', authenticate, StudentController.getParentChildren);
+app.get('/api/parents/children', authenticate, StudentController.getParentChildren);
+app.post('/api/students-parents/absence', authenticate, StudentController.markStudentAbsence);
+app.get('/api/students-parents/student-history/:studentId', authenticate, StudentController.getStudentHistory);
 app.use('/api/routes-stops', routeStopRoutes);
 app.use('/api/upload', uploadRoutes);
 
