@@ -120,11 +120,11 @@ const TrackingPage = ({ setAppVehicles }) => {
         <div style={{ padding: '20px', borderBottom: '1px solid var(--border-light)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', margin: 0 }}>
-                Live Fleet Status
+              <h2 style={{ fontSize: '18px', fontWeight: 800, color: user?.role === 'parent' ? '#D4A017' : 'var(--text-primary)', fontFamily: 'var(--font-heading)', margin: 0 }}>
+                {user?.role === 'parent' ? '🚍 My Child\'s Bus' : 'Live Fleet Status'}
               </h2>
               <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                {filteredBuses.length} of {schoolBuses.length} active buses
+                {user?.role === 'parent' ? 'Real-time GPS Tracking' : `${filteredBuses.length} of ${schoolBuses.length} active buses`}
               </span>
             </div>
             <button
@@ -203,41 +203,60 @@ const TrackingPage = ({ setAppVehicles }) => {
           followSelected={true}
         />
 
-        {/* Floating Metrics Filter */}
+        {/* Map Top Status Pills / Controls */}
         <div style={{
-          position: 'absolute', top: '16px', right: '16px', zIndex: 1000,
+          position: 'absolute', top: '16px', left: '16px', zIndex: 999,
           display: 'flex', gap: '8px'
         }}>
-          {[
-            { type: 'running', label: 'Running', count: metrics.running, color: 'var(--success)' },
-            { type: 'idle', label: 'Idle', count: metrics.idle, color: 'var(--warning)' },
-            { type: 'parked', label: 'Parked', count: metrics.parked, color: 'var(--primary)' },
-            { type: 'offline', label: 'Offline', count: metrics.offline, color: 'var(--text-secondary)' },
-          ].map(pill => {
-            const isActive = statusFilter === pill.type;
-            return (
-              <button
-                key={pill.type}
-                onClick={() => handleStatusFilterToggle(pill.type)}
-                className="btn-ghost"
-                style={{
-                  background: isActive ? 'var(--bg-surface)' : 'var(--bg-card)',
-                  borderColor: isActive ? 'var(--primary)' : 'var(--border-light)',
-                  padding: '6px 12px',
-                  borderRadius: '20px',
-                  boxShadow: '0 4px 15px rgba(0,0,0,0.05)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: pill.color }} />
-                <span>{pill.label} ({pill.count})</span>
-              </button>
-            );
-          })}
+          {user?.role === 'parent' ? (
+            <div style={{
+              background: '#1E2229',
+              border: '1px solid rgba(245, 158, 11, 0.4)',
+              color: '#F59E0B',
+              padding: '8px 16px',
+              borderRadius: '20px',
+              boxShadow: '0 4px 15px rgba(0,0,0,0.15)',
+              fontSize: '12px',
+              fontWeight: 800,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10B981', boxShadow: '0 0 8px #10B981' }} />
+              📍 Tracking Student's School Bus
+            </div>
+          ) : (
+            [
+              { type: 'running', label: 'Running', count: metrics.running, color: 'var(--success)' },
+              { type: 'idle', label: 'Idle', count: metrics.idle, color: 'var(--warning)' },
+              { type: 'parked', label: 'Parked', count: metrics.parked, color: 'var(--primary)' },
+              { type: 'offline', label: 'Offline', count: metrics.offline, color: 'var(--text-secondary)' },
+            ].map(pill => {
+              const isActive = statusFilter === pill.type;
+              return (
+                <button
+                  key={pill.type}
+                  onClick={() => handleStatusFilterToggle(pill.type)}
+                  className="btn-ghost"
+                  style={{
+                    background: isActive ? 'var(--bg-surface)' : 'var(--bg-card)',
+                    borderColor: isActive ? 'var(--primary)' : 'var(--border-light)',
+                    padding: '6px 12px',
+                    borderRadius: '20px',
+                    boxShadow: '0 4px 15px rgba(0,0,0,0.05)',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: pill.color }} />
+                  <span>{pill.label} ({pill.count})</span>
+                </button>
+              );
+            })
+          )}
         </div>
 
         {/* Floating Detail Card */}

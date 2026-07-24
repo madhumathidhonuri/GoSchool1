@@ -66,6 +66,9 @@ import GeofencesAdminPage from './pages/admin/GeofencesAdminPage';
 import BillingAdminPage from './pages/admin/BillingAdminPage';
 import OrganizationProfilePage from './modules/profile/OrganizationProfilePage';
 import ParentDashboardPage from './pages/parent/ParentDashboardPage';
+import ParentNotificationsPage from './pages/parent/ParentNotificationsPage';
+import ParentProfilePage from './pages/parent/ParentProfilePage';
+import ParentComplaintsPage from './pages/parent/ParentComplaintsPage';
 import { useAuth } from './hooks/useAuth';
 
 // Role-aware dashboard — parent → ParentDashboardPage, others → DashboardPage
@@ -95,6 +98,9 @@ function App() {
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<RoleDashboard setAppVehicles={setVehicles} />} />
               <Route path="parent/dashboard" element={<ParentDashboardPage />} />
+              <Route path="parent/notifications" element={<ParentNotificationsPage />} />
+              <Route path="parent/profile" element={<ParentProfilePage />} />
+              <Route path="parent/complaints" element={<ParentComplaintsPage />} />
               <Route path="tracking" element={<TrackingPage setAppVehicles={setVehicles} />} />
 
               {/* New School Bus Management Modules */}

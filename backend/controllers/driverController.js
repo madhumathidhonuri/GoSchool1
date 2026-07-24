@@ -57,6 +57,15 @@ const DriverController = {
       const { id } = req.params;
       const { name, license_number, phone, experience, assigned_vehicle_id, medical_expiry, status } = req.body;
 
+      const checkRes = await db.query('SELECT * FROM drivers WHERE id = $1', [id]);
+      if (checkRes.rows.length === 0) {
+        return res.status(404).json({ success: false, error: 'Driver not found' });
+      }
+
+      if (req.user.role !== 'superadmin' && checkRes.rows[0].org_id !== req.user.orgId) {
+        return res.status(403).json({ success: false, error: 'Access denied' });
+      }
+
       const result = await db.query(
         `UPDATE drivers SET name = $1, license_number = $2, phone = $3, experience = $4, 
          assigned_vehicle_id = $5, medical_expiry = $6, status = $7, updated_at = NOW()
@@ -72,6 +81,15 @@ const DriverController = {
   async deleteDriver(req, res, next) {
     try {
       const { id } = req.params;
+      const checkRes = await db.query('SELECT * FROM drivers WHERE id = $1', [id]);
+      if (checkRes.rows.length === 0) {
+        return res.status(404).json({ success: false, error: 'Driver not found' });
+      }
+
+      if (req.user.role !== 'superadmin' && checkRes.rows[0].org_id !== req.user.orgId) {
+        return res.status(403).json({ success: false, error: 'Access denied' });
+      }
+
       await db.query('DELETE FROM drivers WHERE id = $1', [id]);
       res.status(200).json({ success: true, message: 'Driver deleted successfully' });
     } catch (err) {
@@ -135,6 +153,15 @@ const DriverController = {
       const { id } = req.params;
       const { name, phone, assigned_vehicle_id, status } = req.body;
 
+      const checkRes = await db.query('SELECT * FROM bus_attendants WHERE id = $1', [id]);
+      if (checkRes.rows.length === 0) {
+        return res.status(404).json({ success: false, error: 'Attendant not found' });
+      }
+
+      if (req.user.role !== 'superadmin' && checkRes.rows[0].org_id !== req.user.orgId) {
+        return res.status(403).json({ success: false, error: 'Access denied' });
+      }
+
       const result = await db.query(
         `UPDATE bus_attendants SET name = $1, phone = $2, assigned_vehicle_id = $3, status = $4, updated_at = NOW()
          WHERE id = $5 RETURNING *`,
@@ -149,6 +176,15 @@ const DriverController = {
   async deleteAttendant(req, res, next) {
     try {
       const { id } = req.params;
+      const checkRes = await db.query('SELECT * FROM bus_attendants WHERE id = $1', [id]);
+      if (checkRes.rows.length === 0) {
+        return res.status(404).json({ success: false, error: 'Attendant not found' });
+      }
+
+      if (req.user.role !== 'superadmin' && checkRes.rows[0].org_id !== req.user.orgId) {
+        return res.status(403).json({ success: false, error: 'Access denied' });
+      }
+
       await db.query('DELETE FROM bus_attendants WHERE id = $1', [id]);
       res.status(200).json({ success: true, message: 'Attendant deleted successfully' });
     } catch (err) {

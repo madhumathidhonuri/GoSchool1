@@ -7,8 +7,9 @@ async function checkPushpa() {
 
     if (parentRes.rows.length > 0) {
       const p = parentRes.rows[0];
+      await db.query("UPDATE students SET parent_id = $1 WHERE parent_phone = $2 OR parent_name ILIKE '%Pushpa%'", [p.id, p.phone]);
       const students = await db.query('SELECT id, name, parent_id, parent_name, parent_phone, assigned_vehicle_id FROM students');
-      console.log('\nAll students in database:', students.rows);
+      console.log('\nUpdated students in database:', students.rows);
     }
 
     process.exit(0);

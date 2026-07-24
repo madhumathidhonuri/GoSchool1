@@ -118,6 +118,15 @@ const RouteStopController = {
         emergency_contact_number, route_notes, bus_allocations
       } = req.body;
 
+      const checkRes = await db.query('SELECT * FROM routes WHERE id = $1', [id]);
+      if (checkRes.rows.length === 0) {
+        return res.status(404).json({ success: false, error: 'Route not found' });
+      }
+
+      if (req.user.role !== 'superadmin' && checkRes.rows[0].org_id !== req.user.orgId) {
+        return res.status(403).json({ success: false, error: 'Access denied' });
+      }
+
       await db.query('BEGIN');
 
       const routeResult = await db.query(
@@ -163,6 +172,15 @@ const RouteStopController = {
   async deleteRoute(req, res, next) {
     try {
       const { id } = req.params;
+      const checkRes = await db.query('SELECT * FROM routes WHERE id = $1', [id]);
+      if (checkRes.rows.length === 0) {
+        return res.status(404).json({ success: false, error: 'Route not found' });
+      }
+
+      if (req.user.role !== 'superadmin' && checkRes.rows[0].org_id !== req.user.orgId) {
+        return res.status(403).json({ success: false, error: 'Access denied' });
+      }
+
       await db.query('DELETE FROM routes WHERE id = $1', [id]);
       res.status(200).json({ success: true, message: 'Route deleted successfully' });
     } catch (err) {

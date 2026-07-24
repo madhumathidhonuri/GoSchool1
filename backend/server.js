@@ -30,6 +30,7 @@ const schoolRoutes = require('./routes/schoolRoutes');
 const driverRoutes = require('./routes/driverRoutes');
 const studentRoutes = require('./routes/studentRoutes');
 const routeStopRoutes = require('./routes/routeStopRoutes');
+const announcementRoutes = require('./routes/announcementRoutes');
 const path = require('path');
 
 // Import middleware
@@ -48,10 +49,10 @@ const server = http.createServer(app);
 // RATE LIMITERS
 // ============================================================
 
-// General API limiter — 200 requests per 15 minutes per IP
+// General API limiter — 1000 requests per 15 minutes per IP
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 200,
+  max: 1000,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -150,6 +151,7 @@ app.get('/api/parents/children', authenticate, StudentController.getParentChildr
 app.post('/api/students-parents/absence', authenticate, StudentController.markStudentAbsence);
 app.get('/api/students-parents/student-history/:studentId', authenticate, StudentController.getStudentHistory);
 app.use('/api/routes-stops', routeStopRoutes);
+app.use('/api/announcements', announcementRoutes);
 app.use('/api/upload', uploadRoutes);
 
 // Mount Static File Serving for Uploads

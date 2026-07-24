@@ -126,7 +126,14 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
     {
       label: 'Notifications',
       items: [
-        { name: 'Alerts & Messages', path: '/notifications', icon: Bell },
+        { name: 'Alerts & Messages', path: '/parent/notifications', icon: Bell },
+      ]
+    },
+    {
+      label: 'My Account',
+      items: [
+        { name: 'My Profile', path: '/parent/profile', icon: UserCheck },
+        { name: 'Feedback & Complaints', path: '/parent/complaints', icon: ClipboardList },
       ]
     }
   ];

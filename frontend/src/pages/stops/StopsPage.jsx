@@ -64,9 +64,46 @@ const StopsPage = () => {
   const totalAssigned = stops.reduce((sum, s) => sum + parseInt(s.students_count || 0), 0);
   const avgStudents = totalStops > 0 ? Math.round(totalAssigned / totalStops) : 0;
 
+  // Stop Change Requests State
+  const [showRequestsModal, setShowRequestsModal] = useState(false);
+  const [stopRequests, setStopRequests] = useState([]);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
+
+  const fetchStopRequests = () => {
+    setLoadingRequests(true);
+    axiosInstance.get('/api/students-parents/stop-change-requests')
+      .then(res => {
+        if (res.data && res.data.success) {
+          setStopRequests(res.data.data || []);
+        }
+      })
+      .catch(err => console.error('Error fetching stop change requests:', err))
+      .finally(() => setLoadingRequests(false));
+  };
+
+  const handleUpdateRequestStatus = async (requestId, newStatus) => {
+    try {
+      setUpdatingId(requestId);
+      const res = await axiosInstance.put(`/api/students-parents/stop-change-requests/${requestId}`, {
+        status: newStatus
+      });
+      if (res.data && res.data.success) {
+        fetchStopRequests();
+      }
+    } catch (err) {
+      console.error('Failed to update request:', err);
+      alert('Failed to update request status');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const pendingRequestsCount = stopRequests.filter(r => r.status === 'Pending').length;
+
   return (
     <div className="animate-slide-up" style={{ paddingBottom: '40px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', margin: 0 }}>
             Bus Stops Management
@@ -75,9 +112,35 @@ const StopsPage = () => {
             Configure designated pickup/drop coordinates, assign students, and track schedules.
           </p>
         </div>
-        <Link to="/stops/add" className="btn-primary" style={{ textDecoration: 'none' }}>
-          <Plus size={18} /> Add New Stop
-        </Link>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <button
+            onClick={() => { setShowRequestsModal(true); fetchStopRequests(); }}
+            style={{
+              padding: '10px 18px',
+              borderRadius: '12px',
+              border: '1px solid rgba(245, 158, 11, 0.4)',
+              backgroundColor: 'rgba(245, 158, 11, 0.12)',
+              color: '#B45309',
+              fontWeight: 700,
+              fontSize: '14px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              position: 'relative'
+            }}
+          >
+            <MapPin size={18} /> Parent Stop Requests
+            {pendingRequestsCount > 0 && (
+              <span style={{ backgroundColor: '#EF4444', color: 'white', fontSize: '11px', fontWeight: 900, padding: '2px 8px', borderRadius: '10px' }}>
+                {pendingRequestsCount} Pending
+              </span>
+            )}
+          </button>
+          <Link to="/stops/add" className="btn-primary" style={{ textDecoration: 'none' }}>
+            <Plus size={18} /> Add New Stop
+          </Link>
+        </div>
       </div>
 
       {/* Dashboard Cards */}
@@ -299,6 +362,94 @@ const StopsPage = () => {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Parent Stop Change Requests Modal */}
+      {showRequestsModal && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(6px)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px 20px 20px', overflowY: 'auto' }}>
+          <div style={{ backgroundColor: 'white', borderRadius: '24px', padding: '28px 32px', maxWidth: '780px', width: '100%', maxHeight: 'calc(100vh - 100px)', overflowY: 'auto', boxShadow: '0 25px 60px rgba(0,0,0,0.3)', margin: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ width: '40px', height: '40px', borderRadius: '12px', backgroundColor: 'rgba(245, 158, 11, 0.15)', color: '#D4A017', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <MapPin size={22} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
+                    Parent Temporary Stop Change Requests
+                  </h3>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>
+                    Review, approve, or reject temporary stop switch requests submitted by parents
+                  </div>
+                </div>
+              </div>
+              <button onClick={() => setShowRequestsModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+                <X size={22} />
+              </button>
+            </div>
+
+            {loadingRequests ? (
+              <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>Loading requests...</div>
+            ) : stopRequests.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8', fontStyle: 'italic' }}>
+                No temporary stop change requests found.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {stopRequests.map(req => (
+                  <div key={req.id} style={{ padding: '16px 20px', borderRadius: '16px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontWeight: 800, fontSize: '15px', color: '#0F172A' }}>{req.student_name}</span>
+                        <span style={{ fontSize: '12px', color: '#64748B' }}>({req.class}-{req.section})</span>
+                        <span style={{
+                          padding: '2px 8px', borderRadius: '10px', fontSize: '10px', fontWeight: 900, textTransform: 'uppercase',
+                          backgroundColor: req.status === 'Approved' ? '#DCFCE7' : req.status === 'Rejected' ? '#FEE2E2' : '#FEF3C7',
+                          color: req.status === 'Approved' ? '#15803D' : req.status === 'Rejected' ? '#991B1B' : '#B45309'
+                        }}>
+                          {req.status}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '13px', color: '#D4A017', fontWeight: 700, marginTop: '4px' }}>
+                        Requested Stop: {req.requested_stop_name}
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+                        Current Stop: {req.current_pickup_stop_name || 'Assigned Stop'} • Duration: <b>{new Date(req.start_date).toLocaleDateString()}</b> to <b>{new Date(req.end_date).toLocaleDateString()}</b>
+                      </div>
+                      {req.reason && (
+                        <div style={{ fontSize: '12px', color: '#64748B', fontStyle: 'italic', marginTop: '4px' }}>
+                          Reason: "{req.reason}"
+                        </div>
+                      )}
+                      <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '4px' }}>
+                        Parent: {req.parent_name || 'Parent'} ({req.parent_phone || 'N/A'})
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      {req.status !== 'Approved' && (
+                        <button
+                          onClick={() => handleUpdateRequestStatus(req.id, 'Approved')}
+                          disabled={updatingId === req.id}
+                          style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', backgroundColor: '#10B981', color: 'white', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
+                        >
+                          Approve
+                        </button>
+                      )}
+                      {req.status !== 'Rejected' && (
+                        <button
+                          onClick={() => handleUpdateRequestStatus(req.id, 'Rejected')}
+                          disabled={updatingId === req.id}
+                          style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', backgroundColor: '#EF4444', color: 'white', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
+                        >
+                          Reject
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

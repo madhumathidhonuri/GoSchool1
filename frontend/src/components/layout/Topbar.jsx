@@ -69,47 +69,72 @@ const Topbar = ({ onMenuClick }) => {
             overflow: 'hidden',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             border: '1px solid var(--primary)',
-            background: 'rgba(212, 160, 23, 0.1)',
-            boxShadow: '0 4px 10px rgba(212, 160, 23, 0.2)',
+            background: 'rgba(212, 160, 23, 0.15)',
+            boxShadow: '0 4px 10px rgba(212, 160, 23, 0.25)',
           }}>
-            <span style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '18px', fontFamily: 'var(--font-heading)' }}>S</span>
+            <span style={{ color: 'var(--primary)', fontWeight: 900, fontSize: '20px', fontFamily: 'var(--font-heading)' }}>
+              {user?.role === 'parent' ? 'G' : 'S'}
+            </span>
           </div>
           <div>
-            <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-inverse)', letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
-              School Bus Management Platform
+            <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-inverse)', letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
+              {user?.role === 'parent' ? 'GoSchool Parent Portal' : 'School Bus Management Platform'}
             </div>
-            <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--primary)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-              Enterprise SaaS
+            <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--primary)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+              {user?.role === 'parent' ? 'Child Transport Tracker' : 'Enterprise SaaS'}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Middle: Modern Search Bar */}
-      <div className="hidden lg:flex" style={{ flex: 1, justifySelf: 'center', maxWidth: '380px', margin: '0 32px' }}>
-        <div style={{ position: 'relative', width: '100%' }}>
-          <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }}>
-            <Search size={18} />
-          </span>
-          <input
-            type="text"
-            placeholder="Search schools, buses, routes..."
-            style={{
-              width: '100%',
-              padding: '10px 16px 10px 42px',
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid var(--border)',
-              borderRadius: '99px',
-              color: 'var(--text-inverse)',
-              fontSize: '14px',
-              outline: 'none',
-              transition: 'all 0.3s ease'
-            }}
-            onFocus={e => { e.target.style.borderColor = 'var(--primary)'; e.target.style.background = 'rgba(255,255,255,0.1)'; }}
-            onBlur={e => { e.target.style.borderColor = 'var(--border)'; e.target.style.background = 'rgba(255,255,255,0.06)'; }}
-          />
+      {/* Middle Bar: Search Bar for Admin, Live Tracking Status Pill for Parents */}
+      {user?.role === 'parent' ? (
+        <div className="hidden lg:flex" style={{ flex: 1, justifySelf: 'center', maxWidth: '420px', margin: '0 32px' }}>
+          <div style={{
+            width: '100%',
+            padding: '8px 20px',
+            background: 'rgba(245, 158, 11, 0.12)',
+            border: '1px solid rgba(245, 158, 11, 0.3)',
+            borderRadius: '99px',
+            color: '#F59E0B',
+            fontSize: '13px',
+            fontWeight: 800,
+            display: 'flex',
+            alignItems: 'center',
+            justify: 'center',
+            gap: '8px',
+            letterSpacing: '0.02em'
+          }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981', display: 'inline-block', boxShadow: '0 0 8px #10B981' }} />
+            📍 Live School Transport Tracking Active
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="hidden lg:flex" style={{ flex: 1, justifySelf: 'center', maxWidth: '380px', margin: '0 32px' }}>
+          <div style={{ position: 'relative', width: '100%' }}>
+            <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }}>
+              <Search size={18} />
+            </span>
+            <input
+              type="text"
+              placeholder="Search schools, buses, routes..."
+              style={{
+                width: '100%',
+                padding: '10px 16px 10px 42px',
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid var(--border)',
+                borderRadius: '99px',
+                color: 'var(--text-inverse)',
+                fontSize: '14px',
+                outline: 'none',
+                transition: 'all 0.3s ease'
+              }}
+              onFocus={e => { e.target.style.borderColor = 'var(--primary)'; e.target.style.background = 'rgba(255,255,255,0.1)'; }}
+              onBlur={e => { e.target.style.borderColor = 'var(--border)'; e.target.style.background = 'rgba(255,255,255,0.06)'; }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Right: Notifications, Messages, Time, Profile */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>

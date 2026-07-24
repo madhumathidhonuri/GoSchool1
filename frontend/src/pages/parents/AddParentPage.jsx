@@ -43,6 +43,7 @@ const AddParentPage = () => {
               name: p.name || '',
               phone: p.phone || '',
               email: p.email || '',
+              password: '',
               notify_sms: pref.includes('SMS'),
               notify_whatsapp: pref.includes('WhatsApp'),
               notify_call: pref.includes('Voice'),
