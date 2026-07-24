@@ -35,7 +35,10 @@ router.delete('/parents/:id', authorize('superadmin', 'school_admin', 'principal
 router.get('/parent-profile', StudentController.getParentProfile);
 router.put('/parent-profile', StudentController.updateParentProfile);
 router.get('/parent-notifications', StudentController.getParentNotifications);
+// Parent Complaints
 router.get('/parent-complaints', StudentController.getMyComplaints);
 router.post('/parent-complaints', StudentController.submitComplaint);
+router.get('/admin/parent-complaints', authorize('superadmin', 'dealer', 'school_admin', 'principal'), StudentController.getAdminComplaints);
+router.put('/admin/parent-complaints/:id', authorize('superadmin', 'dealer', 'school_admin', 'principal'), StudentController.updateComplaintStatus);
 
 module.exports = router;

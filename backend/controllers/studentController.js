@@ -1150,11 +1150,17 @@ const StudentController = {
         )
       `);
 
+      const targetOrgId = parent.org_id || req.user.orgId;
       const result = await db.query(
         `INSERT INTO parent_complaints (org_id, parent_id, student_id, category, subject, description)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [parent.org_id || req.user.orgId, parent.id || null, student_id || null, category || 'General', subject, description]
+        [targetOrgId, parent.id || null, student_id || null, category || 'General', subject, description]
       );
+
+      const io = req.app.get('io');
+      if (io && targetOrgId) {
+        io.to(`school_${targetOrgId}`).emit('new_parent_complaint', result.rows[0]);
+      }
 
       res.status(201).json({ success: true, data: result.rows[0], message: 'Complaint submitted successfully.' });
     } catch (err) {
@@ -1196,6 +1202,87 @@ const StudentController = {
         [parentId]
       );
       res.status(200).json({ success: true, data: result.rows });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  /**
+   * Admin / Principal: Get all complaints across the school organization
+   */
+  async getAdminComplaints(req, res, next) {
+    try {
+      const orgId = req.user.orgId;
+      const isSuper = req.user.role === 'superadmin' || req.user.role === 'dealer';
+
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS parent_complaints (
+          id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+          org_id UUID,
+          parent_id UUID,
+          student_id UUID,
+          category VARCHAR(100) DEFAULT 'General',
+          subject VARCHAR(255) NOT NULL,
+          description TEXT NOT NULL,
+          status VARCHAR(50) DEFAULT 'Pending',
+          admin_response TEXT,
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        )
+      `);
+
+      let query = `
+        SELECT pc.*, 
+               p.name as parent_name, p.phone as parent_phone, p.email as parent_email,
+               st.name as student_name, st.class as student_class
+        FROM parent_complaints pc
+        LEFT JOIN parents p ON pc.parent_id = p.id
+        LEFT JOIN students st ON pc.student_id = st.id
+      `;
+      const params = [];
+
+      if (!isSuper && orgId) {
+        query += ` WHERE pc.org_id = $1`;
+        params.push(orgId);
+      }
+
+      query += ` ORDER BY pc.created_at DESC`;
+
+      const result = await db.query(query, params);
+      res.status(200).json({ success: true, data: result.rows });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  /**
+   * Admin / Principal: Update complaint status and admin response
+   */
+  async updateComplaintStatus(req, res, next) {
+    try {
+      const { id } = req.params;
+      const { status, admin_response } = req.body;
+
+      if (!status) {
+        return res.status(400).json({ success: false, error: 'Status is required.' });
+      }
+
+      const result = await db.query(
+        `UPDATE parent_complaints 
+         SET status = $1, admin_response = $2, updated_at = NOW()
+         WHERE id = $3 RETURNING *`,
+        [status, admin_response || null, id]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({ success: false, error: 'Complaint not found.' });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: result.rows[0],
+        message: 'Complaint status updated successfully.'
+      });
     } catch (err) {
       next(err);
     }

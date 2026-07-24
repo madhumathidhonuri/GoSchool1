@@ -4,7 +4,8 @@ import axiosInstance from '../../api/axios';
 import {
   Bus, Users, MapPin, GraduationCap, Wifi, WifiOff,
   AlertTriangle, CheckCircle, Clock, TrendingUp, Route, UserCheck,
-  ChevronRight, Zap, Plus, CircleCheck, Circle, ArrowRight, BadgeAlert
+  ChevronRight, Zap, Plus, CircleCheck, Circle, ArrowRight, BadgeAlert,
+  MessageSquare, Bell
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -54,7 +55,7 @@ const SchoolDashboardPage = () => {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const [busesRes, driversRes, studentsRes, routesRes, stopsRes, attendantsRes, parentsRes] = await Promise.allSettled([
+        const [busesRes, driversRes, studentsRes, routesRes, stopsRes, attendantsRes, parentsRes, complaintsRes] = await Promise.allSettled([
           axiosInstance.get('/api/vehicles'),
           axiosInstance.get('/api/drivers-attendants/drivers'),
           axiosInstance.get('/api/students-parents/students'),
@@ -62,6 +63,7 @@ const SchoolDashboardPage = () => {
           axiosInstance.get('/api/routes-stops/stops'),
           axiosInstance.get('/api/drivers-attendants/attendants'),
           axiosInstance.get('/api/students-parents/parents'),
+          axiosInstance.get('/api/students-parents/admin/parent-complaints'),
         ]);
 
         const buses = busesRes.status === 'fulfilled' && busesRes.value.data?.data || [];
@@ -71,6 +73,7 @@ const SchoolDashboardPage = () => {
         const stops = stopsRes.status === 'fulfilled' && stopsRes.value.data?.data || [];
         const attendants = attendantsRes.status === 'fulfilled' && attendantsRes.value.data?.data || [];
         const parents = parentsRes.status === 'fulfilled' && parentsRes.value.data?.data || [];
+        const complaints = complaintsRes.status === 'fulfilled' && complaintsRes.value.data?.data || [];
 
         setStats({
           buses: buses.length,
@@ -81,6 +84,8 @@ const SchoolDashboardPage = () => {
           stops: stops.length,
           students: students.length,
           parents: parents.length,
+          pendingComplaints: complaints.filter(c => (c.status || '').toLowerCase() === 'pending').length,
+          totalComplaints: complaints.length,
           // Insights for smart widgets
           studentsWithoutBus: students.filter(s => s.transport_required && !s.assigned_vehicle_id).length,
           studentsWithoutStop: students.filter(s => s.transport_required && !s.pickup_stop_id).length,
@@ -285,6 +290,7 @@ const SchoolDashboardPage = () => {
         <StatCard label="Routes" value={loading ? '...' : stats.routes} icon={Route} />
         <StatCard label="Bus Stops" value={loading ? '...' : stats.stops} icon={MapPin} />
         <StatCard label="Students" value={loading ? '...' : stats.students} icon={GraduationCap} />
+        <StatCard label="Pending Complaints" value={loading ? '...' : stats.pendingComplaints} icon={MessageSquare} sub={`${stats.totalComplaints || 0} total`} />
       </div>
 
       {/* Bottom Grid */}
@@ -294,7 +300,7 @@ const SchoolDashboardPage = () => {
         <div className="premium-card" style={{ padding: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
-              Recent Alerts
+              Recent Safety Alerts
             </h3>
             <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Today</span>
           </div>
@@ -328,6 +334,8 @@ const SchoolDashboardPage = () => {
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {[
+              { label: 'Parent Complaints & Feedback', path: '/complaints', icon: MessageSquare, color: '#f59e0b' },
+              { label: 'Post Circular / Announcement', path: '/notifications', icon: Bell, color: '#8b5cf6' },
               { label: 'Quick Add Student', path: '/students', icon: Zap, color: '#10b981' },
               { label: 'Add New Driver', path: '/drivers/add', icon: UserCheck, color: '#1565C0' },
               { label: 'Assign Bus to Route', path: '/routes', icon: Route, color: '#2E7D32' },

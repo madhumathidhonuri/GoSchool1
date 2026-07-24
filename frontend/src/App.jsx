@@ -69,13 +69,17 @@ import ParentDashboardPage from './pages/parent/ParentDashboardPage';
 import ParentNotificationsPage from './pages/parent/ParentNotificationsPage';
 import ParentProfilePage from './pages/parent/ParentProfilePage';
 import ParentComplaintsPage from './pages/parent/ParentComplaintsPage';
+import AdminComplaintsPage from './pages/admin/AdminComplaintsPage';
 import { useAuth } from './hooks/useAuth';
 
-// Role-aware dashboard — parent → ParentDashboardPage, others → DashboardPage
+// Role-aware dashboard — parent → ParentDashboardPage, school_admin/principal → SchoolDashboardPage, others → DashboardPage
 const RoleDashboard = ({ setAppVehicles }) => {
   const { user } = useAuth();
   if (user?.role === 'parent') {
     return <ParentDashboardPage />;
+  }
+  if (user?.role === 'school_admin' || user?.role === 'principal') {
+    return <SchoolDashboardPage />;
   }
   return <DashboardPage setAppVehicles={setAppVehicles} />;
 };
@@ -101,6 +105,7 @@ function App() {
               <Route path="parent/notifications" element={<ParentNotificationsPage />} />
               <Route path="parent/profile" element={<ParentProfilePage />} />
               <Route path="parent/complaints" element={<ParentComplaintsPage />} />
+              <Route path="complaints" element={<AdminComplaintsPage />} />
               <Route path="tracking" element={<TrackingPage setAppVehicles={setVehicles} />} />
 
               {/* New School Bus Management Modules */}

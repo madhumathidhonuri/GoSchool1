@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 async function resetPrincipalPassword() {
   try {
     const salt = await bcrypt.genSalt(10);
-    const hash = await bcrypt.hash('password123', salt);
+    const hash = await bcrypt.hash('123456', salt);
 
     const result = await db.query(
       `UPDATE users SET password = $1 WHERE email = 'ashalatha@gmail.com' RETURNING email, role, name`,

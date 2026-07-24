@@ -22,6 +22,7 @@ import {
   FileText,
   RefreshCw,
   PlusCircle,
+  MessageSquare,
   Shield,
   Archive
 } from 'lucide-react';
@@ -94,6 +95,7 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
       items: [
         { name: 'Students', path: '/students', icon: GraduationCap },
         { name: 'Parents', path: '/parents', icon: Users },
+        { name: 'Parent Complaints', path: '/complaints', icon: MessageSquare },
       ]
     },
     {
