@@ -375,6 +375,7 @@ const SchoolsPage = () => {
                       <button
                         style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
                         title="Edit School"
+                        onClick={() => navigate(`/schools/edit/${school.id}`)}
                       >
                         <Edit size={16} />
                       </button>

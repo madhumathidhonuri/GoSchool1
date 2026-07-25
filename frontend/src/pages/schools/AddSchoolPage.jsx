@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { 
   ArrowLeft, ArrowRight, Save, X, Upload, Check, Eye, EyeOff, Key, 
   MapPin, CheckCircle, Info, Shield, Radio, ShieldAlert 
@@ -45,6 +45,7 @@ const ROLES = [
 
 const AddSchoolPage = () => {
   const navigate = useNavigate();
+  const { id } = useParams();
   const fileInputRef = useRef(null);
   const [currentStep, setCurrentStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
@@ -156,6 +157,36 @@ const AddSchoolPage = () => {
     subStatus: 'Active'
   });
 
+  useEffect(() => {
+    if (id) {
+      setLoading(true);
+      axiosInstance.get(`/api/schools/${id}`)
+        .then(res => {
+          if (res.data && res.data.success) {
+            const s = res.data.data;
+            const addressParts = s.address ? s.address.split(', ') : [''];
+            setFormData(prev => ({
+              ...prev,
+              name: s.name || '',
+              code: s.code || '',
+              email: s.email || '',
+              phone: s.phone || '',
+              addressLine1: addressParts[0] || '',
+              addressLine2: addressParts.slice(1).join(', ') || '',
+              city: s.city || '',
+              state: s.state || 'Delhi',
+              pincode: s.pincode || '',
+              logoUrl: s.logo_url || '',
+              adminName: s.principal || '',
+              status: s.is_active === false ? 'Inactive' : 'Active'
+            }));
+          }
+        })
+        .catch(err => console.error("Error fetching school:", err))
+        .finally(() => setLoading(false));
+    }
+  }, [id]);
+
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
       alert("Geolocation is not supported by your browser");
@@ -260,7 +291,12 @@ const AddSchoolPage = () => {
         adminPassword: formData.adminPassword
       };
 
-      await axiosInstance.post('/api/schools', payload);
+      if (id) {
+        payload.is_active = formData.status === 'Active';
+        await axiosInstance.put(`/api/schools/${id}`, payload);
+      } else {
+        await axiosInstance.post('/api/schools', payload);
+      }
       setSuccessDialogOpen(true);
     } catch (err) {
       console.error('Error creating school:', err.response?.data || err.message);
@@ -280,10 +316,10 @@ const AddSchoolPage = () => {
           <span>&gt;</span>
           <span style={{ cursor: 'pointer' }} onClick={() => navigate('/schools')}>Schools</span>
           <span>&gt;</span>
-          <span style={{ color: 'var(--primary)' }}>Add School</span>
+          <span style={{ color: 'var(--primary)' }}>{id ? 'Edit School' : 'Add School'}</span>
         </div>
         <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', margin: 0 }}>
-          Add New School
+          {id ? 'Edit School' : 'Add New School'}
         </h1>
         <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px' }}>
           Create a new school and configure transport settings.
@@ -824,14 +860,9 @@ const AddSchoolPage = () => {
                     Next <ArrowRight size={16} />
                   </button>
                 ) : (
-                  <button 
-                    className="btn-primary" 
-                    style={{ display: 'flex', gap: '8px', alignItems: 'center', padding: '10px 24px' }}
-                    disabled={loading}
-                    onClick={handleFinalSubmit}
-                  >
-                    {loading ? 'Creating...' : 'Create School'} <CheckCircle size={16} />
-                  </button>
+                  <button className="btn-primary" onClick={handleFinalSubmit} disabled={loading}>
+                  {loading ? 'Processing...' : (id ? 'Save Changes' : 'Creating...')} <Check size={16} />
+                </button>
                 )}
               </div>
             </div>
@@ -857,10 +888,13 @@ const AddSchoolPage = () => {
               <Check size={32} />
             </div>
             <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-              School Created Successfully
+              {id ? 'School Updated Successfully' : 'School Created Successfully'}
             </h2>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '28px' }}>
-              The school record, its administrator profile, default roles, transport parameters, and dashboards have been initialized.
+              {id 
+                ? 'The school record and its parameters have been successfully updated.' 
+                : 'The school record, its administrator profile, default roles, transport parameters, and dashboards have been initialized.'
+              }
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <button className="btn-primary w-full" style={{ padding: '12px' }} onClick={() => navigate('/schools')}>

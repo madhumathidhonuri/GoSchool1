@@ -50,10 +50,37 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
       label: 'Device & Platform',
       items: [
         { name: 'Organisation List', path: '/admin/organizations', icon: Building },
+        { name: 'Schools', path: '/schools', icon: GraduationCap },
         { name: 'Devices List', path: '/admin/devices', icon: Cpu },
         { name: 'Onboard Device', path: '/onBoardDevice', icon: PlusCircle },
         { name: 'Vehicles Admin', path: '/admin/vehicles', icon: Bus },
         { name: 'Groups', path: '/admin/groups', icon: Users },
+      ]
+    },
+    {
+      label: 'Transport & Fleet',
+      items: [
+        { name: 'Bus Management', path: '/buses', icon: Bus },
+        { name: 'Drivers', path: '/drivers', icon: Car },
+        { name: 'Bus Attendants', path: '/attendants', icon: BadgeIcon },
+        { name: 'Routes', path: '/routes', icon: RouteIcon },
+        { name: 'Bus Stops', path: '/stops', icon: MapPin },
+      ]
+    },
+    {
+      label: 'Stakeholders',
+      items: [
+        { name: 'Students', path: '/students', icon: GraduationCap },
+        { name: 'Parents', path: '/parents', icon: Users },
+        { name: 'Parent Complaints', path: '/complaints', icon: MessageSquare },
+      ]
+    },
+    {
+      label: 'Operations',
+      items: [
+        { name: 'Live Tracking', path: '/tracking', icon: Map },
+        { name: 'Notifications', path: '/notifications', icon: Bell },
+        { name: 'Reports', path: '/reports', icon: BarChart },
       ]
     },
     {

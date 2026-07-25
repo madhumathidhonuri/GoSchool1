@@ -111,6 +111,7 @@ function App() {
               {/* New School Bus Management Modules */}
               <Route path="schools" element={<SchoolsPage />} />
               <Route path="schools/add" element={<AddSchoolPage />} />
+              <Route path="schools/edit/:id" element={<AddSchoolPage />} />
               <Route path="school-admins" element={<SchoolAdminsPage />} />
               <Route path="users" element={<UsersPage />} />
               <Route path="buses" element={<BusesPage />} />
