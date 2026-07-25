@@ -49,10 +49,10 @@ const server = http.createServer(app);
 // RATE LIMITERS
 // ============================================================
 
-// General API limiter — 1000 requests per 15 minutes per IP
+// General API limiter — 5000 requests per 15 minutes per IP
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 1000,
+  max: 5000,
   standardHeaders: true,
   legacyHeaders: false,
   message: {

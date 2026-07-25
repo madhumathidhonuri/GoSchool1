@@ -68,14 +68,47 @@ function nudge(val, range = 0.0003) {
 }
 
 // ============================================================
+// SHARED ROUTE LOGIC FOR DEVICE 865006049210220
+// ============================================================
+const LB_NAGAR_ROUTE = [
+  [17.3457176, 78.5522296], // LB Nagar
+  [17.3475000, 78.5495000],
+  [17.3510000, 78.5460000],
+  [17.3550000, 78.5420000],
+  [17.3590000, 78.5410000], // Kothapet
+  [17.3630000, 78.5360000],
+  [17.3686000, 78.5303000], // Dilsukhnagar
+];
+
+function getGlobalPosition() {
+  const stepsPerSegment = 30; // 30 steps * 10 seconds = 5 mins per segment
+  const totalSegments = LB_NAGAR_ROUTE.length - 1;
+  const totalSteps = totalSegments * stepsPerSegment;
+  
+  // Use a global epoch so all protocols align perfectly
+  const tick = Math.floor(Date.now() / 10000); 
+  const t = tick % totalSteps;
+  const segment = Math.floor(t / stepsPerSegment);
+  const progress = (t % stepsPerSegment) / stepsPerSegment;
+  
+  const start = LB_NAGAR_ROUTE[segment];
+  const end = LB_NAGAR_ROUTE[segment + 1];
+  
+  const lat = start[0] + (end[0] - start[0]) * progress;
+  const lng = start[1] + (end[1] - start[1]) * progress;
+  
+  return { lat, lng };
+}
+
+// ============================================================
 // BSTPL-17 SIMULATOR  (port 5000)
 // ============================================================
 
 const BSTPL_DEVICES = [
   {
     imei:    '865006049210220',
-    lat:     17.207174,
-    lng:     78.314323,
+    lat:     17.3457176,
+    lng:     78.5522296,
     speed:   0,
     fuel:    85.5,
     ignition: 0,
@@ -126,19 +159,13 @@ function updateBstplState(d) {
     }
     return;
   }
-  d.stageCounter++;
-  switch (d.stage) {
-    case 0: d.ignition = 0; d.speed = 0;
-      if (d.stageCounter >= 2) { d.stage = 1; d.stageCounter = 0; } break;
-    case 1: d.ignition = 1; d.speed = 0;
-      if (d.stageCounter >= 3) { d.stage = 2; d.stageCounter = 0; } break;
-    case 2: d.ignition = 1; d.speed = 45; d.lat += 0.0005; d.lng += 0.0005;
-      if (d.stageCounter >= 3) { d.stage = 3; d.stageCounter = 0; } break;
-    case 3: d.ignition = 1; d.speed = 65; d.lat = 17.237174; d.lng = 78.344323;
-      if (d.stageCounter >= 2) { d.stage = 4; d.stageCounter = 0; } break;
-    case 4: d.ignition = 0; d.speed = 0;
-      if (d.stageCounter >= 2) { d.stage = 0; d.stageCounter = 0; } break;
-  }
+  
+  const pos = getGlobalPosition();
+  d.lat = pos.lat;
+  d.lng = pos.lng;
+  d.speed = 45;
+  d.ignition = 1;
+  d.fuel = Math.max(5, parseFloat((d.fuel - 0.01).toFixed(2)));
 }
 
 function makeBstplPacket(d) {
@@ -201,8 +228,8 @@ const AIS140_DEVICES = [
   {
     imei:    '865006049210220',
     vehReg:  'TS09EX1001',
-    lat:     17.345378,
-    lng:     78.523923,
+    lat:     17.3457176,
+    lng:     78.5522296,
     speed:   0,
     ignition: 1,
     alertCycle: 0,
@@ -273,7 +300,12 @@ function startAis140Simulator() {
       // Normal packets every 10s, occasional alert
       intervalId = setInterval(() => {
         tick++;
-        if (device.speed > 0) {
+        if (device.imei === '865006049210220') {
+          const pos = getGlobalPosition();
+          device.lat = pos.lat;
+          device.lng = pos.lng;
+          device.speed = 45;
+        } else if (device.speed > 0) {
           device.lat = nudge(device.lat);
           device.lng = nudge(device.lng);
         }
@@ -317,8 +349,8 @@ const CONCOX_DEVICES = [
   {
     imei:      '865006049210220',  // same IMEI as above — Concox on different port
     imeiBytes: [0x86, 0x50, 0x06, 0x04, 0x92, 0x10, 0x22, 0x00], // packed BCD with leading 0
-    lat:       17.345378,
-    lng:       78.523923,
+    lat:       17.3457176,
+    lng:       78.5522296,
     speed:     0,
     ignition:  false,
     serial:    0,
@@ -532,6 +564,15 @@ function makeConcoxAlarm(device, alarmCode = 0x06) {
 }
 
 function updateConcoxState(d) {
+  if (d.imei === '865006049210220') {
+    const pos = getGlobalPosition();
+    d.lat = pos.lat;
+    d.lng = pos.lng;
+    d.speed = 45;
+    d.ignition = true;
+    return;
+  }
+
   if (!d.stage && d.stage !== 0) {
     // Secondary device — just move
     if (d.speed > 0) {
@@ -539,22 +580,6 @@ function updateConcoxState(d) {
       d.lng = nudge(d.lng, 0.0005);
     }
     return;
-  }
-
-  d.stageCtr++;
-  switch (d.stage) {
-    case 0: d.ignition = false; d.speed = 0;
-      if (d.stageCtr >= 2) { d.stage = 1; d.stageCtr = 0; } break;
-    case 1: d.ignition = true;  d.speed = 0;
-      if (d.stageCtr >= 3) { d.stage = 2; d.stageCtr = 0; } break;
-    case 2: d.ignition = true;  d.speed = 45;
-      d.lat = nudge(d.lat, 0.0005); d.lng = nudge(d.lng, 0.0005);
-      if (d.stageCtr >= 3) { d.stage = 3; d.stageCtr = 0; } break;
-    case 3: d.ignition = true;  d.speed = 90;  // trigger overspeed alarm
-      d.lat = nudge(d.lat, 0.001);  d.lng = nudge(d.lng, 0.001);
-      if (d.stageCtr >= 2) { d.stage = 4; d.stageCtr = 0; } break;
-    case 4: d.ignition = false; d.speed = 0;
-      if (d.stageCtr >= 2) { d.stage = 0; d.stageCtr = 0; } break;
   }
 }
 

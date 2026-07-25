@@ -63,12 +63,6 @@ const Sidebar = ({ isOpen, toggleMobileSidebar }) => {
         { name: 'Audit Logs', path: '/audit-logs', icon: ClipboardList },
         { name: 'Archived Audit Logs', path: '/audit-logs/archived', icon: Archive },
       ]
-    },
-    {
-      label: 'System Settings',
-      items: [
-        { name: 'Settings', path: '/settings', icon: Settings },
-      ]
     }
   ];
 
